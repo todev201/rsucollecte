@@ -1,0 +1,13 @@
+current directory: /Users/ouedraogoaristide/Desktop/RSUCollecte/vendor/bundle/ruby/2.7.0/gems/json-2.6.3/ext/json
+/Users/ouedraogoaristide/.rvm/rubies/ruby-2.7.6/bin/ruby -I /Users/ouedraogoaristide/.rvm/rubies/ruby-2.7.6/lib/ruby/2.7.0 -r ./siteconf20230124-99079-13f9jt5.rb extconf.rb
+creating Makefile
+
+current directory: /Users/ouedraogoaristide/Desktop/RSUCollecte/vendor/bundle/ruby/2.7.0/gems/json-2.6.3/ext/json
+make "DESTDIR=" clean
+
+current directory: /Users/ouedraogoaristide/Desktop/RSUCollecte/vendor/bundle/ruby/2.7.0/gems/json-2.6.3/ext/json
+make "DESTDIR="
+make: Nothing to be done for `all'.
+
+current directory: /Users/ouedraogoaristide/Desktop/RSUCollecte/vendor/bundle/ruby/2.7.0/gems/json-2.6.3/ext/json
+make "DESTDIR=" install

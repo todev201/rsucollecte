@@ -1,0 +1,36 @@
+# Dossiers cachés (dot-folders)
+.gradle/
+.idea/
+.sixth/
+.claude/
+.git_old/
+audit_st_rsu/
+
+# Git (géré par git lui-même)
+.git/
+
+# Node
+node_modules/
+.expo/
+.expo-shared/
+
+# Build outputs
+android/build/
+android/.gradle/
+ios/build/
+ios/Pods/
+
+# Environnement
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Divers
+.DS_Store
+*.orig
