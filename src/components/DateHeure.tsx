@@ -16,7 +16,7 @@ import { SelectList } from "react-native-dropdown-select-list";
 
 import useAuth from "../utilities/hook/useAuth";
 import AntDesign from "react-native-vector-icons/AntDesign";
-import { getRealmKey2 } from "../utilities/utilities";
+import { getRealmKey2, HOUSEHOLD_SOURCES } from "../utilities/utilities";
 import ReactNativeOCR from "./ReactOCR";
 import QRCodeScanner from "react-native-qrcode-scanner";
 import { RNCamera } from "react-native-camera";
@@ -41,6 +41,12 @@ const DateHeure = ({ navigation }) => {
       const resetTimer = useInactivity();
 
   const auth = useAuth();
+  const isLocalHousehold = auth?.menageCourant?.source === HOUSEHOLD_SOURCES.LOCAL;
+  const householdCode = String(auth?.menageCourant?.code || '').trim();
+  const localHouseholdId = String(auth?.menageCourant?.localHouseholdId || '').trim();
+  const hasValidCurrentHousehold =
+    householdCode.length > 0 &&
+    (!isLocalHousehold || localHouseholdId.length > 0);
   const [date, setDate] = useState(new Date());
   const [open, setOpen] = useState(false);
   const [heure, setHeure] = useState("");
@@ -55,6 +61,14 @@ const DateHeure = ({ navigation }) => {
   const [defaultParente, setDefaultParente] = useState({ key: "", value: "" });
 
   const [nomToucher, setNomT] = useState(false);
+
+  const getPhoneDateTime = () => {
+    const now = new Date();
+    return {
+      date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
+      heure: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+    };
+  };
 
 const handleScan = async (event: any) => {
   console.log("Lancement");
@@ -107,7 +121,7 @@ const handleScan = async (event: any) => {
     });
     let exist = realm
       .objects("date_debut")
-      .filtered(`numeroMenage=='${auth?.menageCourant.code}'`);
+      .filtered("numeroMenage == $0", auth?.menageCourant.code);
     if (exist.length > 0) {
       setDateString(exist[0].date);
       setHeure(exist[0].heure);
@@ -118,14 +132,23 @@ const handleScan = async (event: any) => {
       });
       setDefaultParente(lien[0]);
     } else {
-      setDateString(date.toISOString().split("T")[0]);
-      setHeure(date.toISOString().split("T")[1].split(".")[0].substring(0, 5));
+      const phoneDateTime = getPhoneDateTime();
+      setDateString(phoneDateTime.date);
+      setHeure(phoneDateTime.heure);
     }
     console.log("");
     realm.close();
   };
 
   useEffect(() => {
+    if (!hasValidCurrentHousehold) {
+      Alert.alert(
+        "Ménage requis",
+        "Sélectionnez ou créez un ménage avant de commencer la collecte.",
+      );
+      navigation.replace("Accueil");
+      return;
+    }
     getData();
 
     navigation.setOptions({
@@ -154,7 +177,7 @@ const handleScan = async (event: any) => {
         </View>
       ),
     });
-  }, [date]);
+  }, [date, hasValidCurrentHousehold]);
 
   return (
     <ScrollView>
@@ -207,7 +230,7 @@ const handleScan = async (event: any) => {
           value={heure}
           placeholder="Heure de debut d'enrégistrement"
           onChangeText={(value) => {
-            setHeure(heure);
+            setHeure(value);
           }}
           placeholderTextColor={"black"}
           style={styles.tInput}
@@ -388,25 +411,29 @@ const handleScan = async (event: any) => {
 
                   const exist: any = realm
                     .objects("date_debut")
-                    .filtered(`numeroMenage == '${auth?.menageCourant.code}'`);
+                    .filtered("numeroMenage == $0", auth?.menageCourant.code);
+                  const qrAlreadyUsed: any = realm
+                    .objects("date_debut")
+                    .filtered("qrcode == $0", qrcode);
+
+                  if (
+                    qrAlreadyUsed.length > 0 &&
+                    qrAlreadyUsed[0].numeroMenage !== auth?.menageCourant.code
+                  ) {
+                    Alert.alert("Echec", "Ce QrCode a déjà été utilisé");
+                    return;
+                  }
 
                   // CAS 1 : ménage déjà existant
                   if (exist.length > 0) {
                     realm.write(() => {
+                      exist[0].date = dateString;
+                      exist[0].heure = heure;
+                      exist[0].qrcode = qrcode.toString();
                       exist[0].nomPrenomRepondant = nomPrenomRepondant;
                       exist[0].lienRepondantAvecLeCm = lienRepondantAvecLeCm;
                     });
                   } else {
-                    // CAS 2 : vérification QR Code
-                    const exist2: any = realm
-                      .objects("date_debut")
-                      .filtered(`qrcode == '${qrcode}'`);
-
-                    if (exist2.length > 0) {
-                      Alert.alert("Echec", "Ce QrCode a déjà été utilisé");
-                      return; 
-                    }
-
                     realm.write(() => {
                       realm!.create("date_debut", {
                         numeroMenage: auth?.menageCourant.code,
@@ -421,9 +448,9 @@ const handleScan = async (event: any) => {
 
                   // ✅ Mise à jour temp
                   auth?.temp1Edit({
-                    heure: date.toISOString().split("T")[1].substring(0, 5),
-                    date: date.toISOString().split("T")[0],
-                    couponMenage: auth?.menageCourant.coupon,
+                    heure,
+                    date: dateString,
+                    couponMenage: auth?.menageCourant.numeroCoupon || auth?.menageCourant.coupon || "",
                   });
 
                   // ✅ UNE SEULE navigation

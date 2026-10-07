@@ -1,4 +1,9 @@
 import {createContext, useState} from 'react';
+import {
+  EMPTY_HOUSEHOLD_CONTEXT,
+  normalizeHouseholdContext,
+} from '../utilities';
+import type {HouseholdContextValue} from '../utilities';
 const AuthContext = createContext(null);
 
 // Request pour recuperer les infos du user connecter.
@@ -16,7 +21,8 @@ const AuthProvider = ({children}:any) => {
 
   const [listErreur, setListErreur] = useState<any>([]);
   const [localiteCourante,setLocaliteCourante]=useState({})
-  const [menageCourant,setMenageCourant]=useState({})
+  const [menageCourant, setMenageCourant] =
+    useState<HouseholdContextValue>({...EMPTY_HOUSEHOLD_CONTEXT});
   const [enqueteurCourant,setEnqueteurCourant]=useState({})
   const [controleurCourant,setControleurCourant]=useState({})
 
@@ -155,7 +161,7 @@ const section7Edit = (data:any)=>{
     
 }
 const menageCourantEdit = (data:any)=>{
-  setMenageCourant(data)
+  setMenageCourant(normalizeHouseholdContext(data))
 }
 const enqueteurCourantEdit = (data:any)=>{
   setEnqueteurCourant(data)

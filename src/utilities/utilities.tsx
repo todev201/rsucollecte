@@ -18,6 +18,161 @@ const SINFO_OPTIONS = {
   keychainService: 'realm-key',              // iOS
 };
 
+export const REALM_SCHEMA_VERSION = 6;
+
+export const HOUSEHOLD_SOURCES = {
+  LOCAL: 'LOCAL',
+  SERVEUR: 'SERVEUR',
+} as const;
+
+export const HOUSEHOLD_LOCAL_STATUSES = {
+  BROUILLON: 'BROUILLON',
+  EN_COURS: 'EN_COURS',
+  TERMINE: 'TERMINE',
+  EN_ATTENTE_ENVOI: 'EN_ATTENTE_ENVOI',
+  ERREUR_ENVOI: 'ERREUR_ENVOI',
+  ENVOYE: 'ENVOYE',
+} as const;
+
+export type HouseholdSource =
+  typeof HOUSEHOLD_SOURCES[keyof typeof HOUSEHOLD_SOURCES];
+
+export type HouseholdLocalStatus =
+  typeof HOUSEHOLD_LOCAL_STATUSES[keyof typeof HOUSEHOLD_LOCAL_STATUSES];
+
+export interface HouseholdContextValue {
+  code: string;
+  localHouseholdId: string;
+  codeLocalite: string;
+  idZdc: string;
+  numeroZdc: string;
+  numeroZc: string;
+  source: HouseholdSource | '';
+  statutLocal: HouseholdLocalStatus | '';
+  tailleMenage: number | '';
+  nomRepondant: string;
+  prenomRepondant: string;
+  surnomRepondant: string;
+  telRepondant: string;
+  numeroConcession: number | null;
+  numeroMenage: number | null;
+  numeroCoupon: string;
+  serverHouseholdId: string | null;
+  [key: string]: unknown;
+}
+
+export const EMPTY_HOUSEHOLD_CONTEXT: HouseholdContextValue = {
+  code: '',
+  localHouseholdId: '',
+  codeLocalite: '',
+  idZdc: '',
+  numeroZdc: '',
+  numeroZc: '',
+  source: '',
+  statutLocal: '',
+  tailleMenage: '',
+  nomRepondant: '',
+  prenomRepondant: '',
+  surnomRepondant: '',
+  telRepondant: '',
+  numeroConcession: null,
+  numeroMenage: null,
+  numeroCoupon: '',
+  serverHouseholdId: null,
+};
+
+export function normalizeHouseholdContext(
+  household?: Record<string, any> | null,
+): HouseholdContextValue {
+  if (!household) {
+    return {...EMPTY_HOUSEHOLD_CONTEXT};
+  }
+
+  const code = String(
+    household.code ?? household.localHouseholdId ?? '',
+  );
+  const source =
+    household.source === HOUSEHOLD_SOURCES.LOCAL
+      ? HOUSEHOLD_SOURCES.LOCAL
+      : HOUSEHOLD_SOURCES.SERVEUR;
+
+  return {
+    ...household,
+    code,
+    localHouseholdId: String(household.localHouseholdId ?? code),
+    codeLocalite: String(household.codeLocalite ?? ''),
+    idZdc: String(household.idZdc ?? ''),
+    numeroZdc: String(household.numeroZdc ?? ''),
+    numeroZc: String(household.numeroZc ?? ''),
+    source,
+    statutLocal: household.statutLocal ?? '',
+    tailleMenage: household.tailleMenage ?? '',
+    nomRepondant: String(household.nomRepondant ?? ''),
+    prenomRepondant: String(household.prenomRepondant ?? ''),
+    surnomRepondant: String(household.surnomRepondant ?? ''),
+    telRepondant: String(household.telRepondant ?? ''),
+    numeroConcession: household.numeroConcession ?? null,
+    numeroMenage: household.numeroMenage ?? null,
+    numeroCoupon: String(
+      household.numeroCoupon ?? household.coupon ?? '',
+    ),
+    serverHouseholdId: household.serverHouseholdId ?? null,
+  };
+}
+
+export function generateLocalHouseholdId(): string {
+  const timestamp = Date.now().toString(36).toUpperCase();
+  const randomPart = CryptoJS.lib.WordArray.random(16)
+    .toString(CryptoJS.enc.Hex)
+    .toUpperCase();
+
+  return `LOCAL-${timestamp}-${randomPart}`;
+}
+
+export async function replaceZoneAssignments(zones: any[]): Promise<any[]> {
+  const key: any = await getRealmKey2();
+  const realm = new Realm({
+    path: 'rsucollecte.realm',
+    encryptionKey: new Uint8Array(key),
+  });
+  try {
+    const mappedZones = zones
+      .filter(zone => zone?.idZdc !== null && zone?.idZdc !== undefined)
+      .map(zone => ({
+        idZdc: String(zone.idZdc),
+        numeroZdc: zone.numeroZdc == null ? null : String(zone.numeroZdc),
+        nomZdc: zone.nomZdc == null ? null : String(zone.nomZdc),
+        numeroZc: zone.numeroZc == null ? null : String(zone.numeroZc),
+        codeLocalite: String(zone.codeLocalite ?? ''),
+        libelleLocalite: String(zone.libelleLocalite ?? ''),
+        codeCommune: String(zone.codeCommune ?? ''),
+        nomCommune: String(zone.nomCommune ?? ''),
+        codeProvince: String(zone.codeProvince ?? ''),
+        nomProvince: String(zone.nomProvince ?? ''),
+        codeRegion: String(zone.codeRegion ?? ''),
+        nomRegion: String(zone.nomRegion ?? ''),
+        zd: true,
+        milieuResidence: String(zone.milieuResidence ?? ''),
+        qouta: Number.isInteger(zone.qouta) ? zone.qouta : 0,
+      }));
+    const uniqueZones = Array.from(
+      new Map(mappedZones.map(zone => [zone.idZdc, zone])).values(),
+    );
+
+    realm.write(() => {
+      // Les anciennes affectations sont remplaçables; les ménages LOCAL ne sont jamais touchés.
+      realm.delete(realm.objects('localites'));
+      uniqueZones.forEach(zone => realm.create('localites', zone));
+    });
+
+    return Array.from(realm.objects('localites')).map(zone =>
+      JSON.parse(JSON.stringify(zone)),
+    );
+  } finally {
+    realm.close();
+  }
+}
+
 const schemas:any = [
    {
         name: 'enqueteur',
@@ -47,6 +202,10 @@ const schemas:any = [
       codeProvince: "string",
       codeCommune: "string",
       libelleLocalite: "string",
+      idZdc: "string?",
+      numeroZdc: "string?",
+      nomZdc: "string?",
+      numeroZc: "string?",
       zd: "bool",
       milieuResidence: "string",
       qouta: "int",
@@ -67,6 +226,43 @@ const schemas:any = [
       prenomRepresentantConcession: "string",
       numeroConcession: "int",
       numeroMenage: "int",
+    },
+  },
+  {
+    name: 'concessions',
+    primaryKey: 'localConcessionId',
+    properties: {
+      localConcessionId: 'string', idZdc: 'string', numeroZdc: 'string?',
+      codeLocalite: 'string', numeroConcession: 'int',
+      statutHabitation: 'string', situationGeographique: 'string?',
+      dateCreation: 'string', dateDerniereModification: 'string',
+    },
+  },
+  {
+    name: 'menages',
+    primaryKey: 'localHouseholdId',
+    properties: {
+      localHouseholdId: 'string',
+      codeLocalite: 'string',
+      idZdc: 'string?',
+      numeroZdc: 'string?',
+      numeroZc: 'string?',
+      source: 'string',
+      statutLocal: 'string',
+      dateCreation: 'string',
+      serverHouseholdId: 'string?',
+      numeroConcession: 'int?',
+      numeroMenage: 'int?',
+      localConcessionId: 'string?',
+      numeroEnregistrement: 'string?',
+      nomRepondant: 'string',
+      prenomRepondant: 'string',
+      surnomRepondant: 'string',
+      telRepondant: 'string',
+      tailleMenagePreIdentifiee: 'int?',
+      numeroCoupon: 'string?',
+      dateDerniereModification: 'string',
+      erreurSynchronisation: 'string?',
     },
   },
   {
@@ -122,6 +318,11 @@ const schemas:any = [
           terrain:"string",
           lire:"string",
           paysOrigineRefugie:"string",
+          regionProvenance:"string?",
+          provinceProvenance:"string?",
+          communeProvenance:"string?",
+          localiteProvenance:"string?",
+          autreCategorieProfessionnelle:"string?",
           travail:"string",
           brancheActivite:"string",
           serviceOuProduitEmployeur:"string",
@@ -152,7 +353,19 @@ const schemas:any = [
           residence:"string",
           quartier:"string",
           zoneDenombrement:"string",
-          taille:"string"
+          taille:"string",
+          typeMenage:"string?",
+          statutMenage:"string?",
+          numeroConcession:'string?',
+          statutHabitationConcession:'string?',
+          situationGeographiqueConcession:'string?',
+          numeroMenageDocumentaire:'string?',
+          regionProvenanceMenage:'string?',
+          provinceProvenanceMenage:'string?',
+          communeProvenanceMenage:'string?',
+          localiteProvenanceMenage:'string?',
+          paysOrigineMenage:'string?',
+          numeroEnregistrement:'string?'
           
 
          
@@ -306,6 +519,10 @@ const schemas:any = [
 
           personneTravail:"string",
           mineur:"string",
+          moinsDe5:"string?",
+          cinqAQuatorze:"string?",
+          quinzeADixSept:"string?",
+          dixHuitEtPlus:"string?",
           taillePre:"string",
           tailleCollecte:"string",
           differenceTaille:"string",
@@ -356,6 +573,7 @@ const schemas:any = [
         properties: {
           date:"string",
           heure:"string",
+          duree:'string?',
           numeroMenage:'string'
          
         },
@@ -457,6 +675,7 @@ export function useRealm() {
         realmInstance = await Realm.open({
           path: "rsucollecte.realm",
           schema: schemas,
+          schemaVersion: REALM_SCHEMA_VERSION,
           encryptionKey: new Uint8Array(key),
            //deleteRealmIfMigrationNeeded: true,
         });
@@ -575,4 +794,3 @@ export const decryptValue = (ciphertext:any) => {
   }
 
  }
- 

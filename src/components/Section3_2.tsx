@@ -197,7 +197,7 @@ const dataPere=[
 const dataStatut=[
   { key: '1#Résident', value: 'Résident' },
   { key: '2#PDI', value: 'PDI' },
-  { key: '3#Réfugiés', value: 'Réfugiés' }
+  { key: '3#Réfugié', value: 'Réfugié' }
   
   
 ]
@@ -607,6 +607,12 @@ const calculAge=async (annee:any,mois:any,jour:any)=>{
 
 
   const [pays, setPays] = useState('');
+  const [territoires,setTerritoires]=useState<any[]>([])
+  const [regionProvenance,setRegionProvenance]=useState('')
+  const [provinceProvenance,setProvinceProvenance]=useState('')
+  const [communeProvenance,setCommuneProvenance]=useState('')
+  const [localiteProvenance,setLocaliteProvenance]=useState('')
+  const [autreCategorieProfessionnelle,setAutreCategorieProfessionnelle]=useState('')
 
   const [nomToucher, setNomT] = useState(false);
   const [numeroJustufcatifWuri, setNumeroJustificatifWuri] = useState("")
@@ -663,18 +669,18 @@ const calculAge=async (annee:any,mois:any,jour:any)=>{
   const [handicapPrincipal, setHandicapPrincipal] = useState<string[]>([])
 
   const [handicap, setHandicap] = useState(false)
-  const [age, setAge] = useState('0')
+  const [age, setAge] = useState('')
   const [etat, setEtat] = useState(false)
 
   const [prenom, setPrenom] = useState('')
 
 
-  const [checkedMental, setCheckedMental] = useState('second');
-  const [checkedAuditif, setCheckedAuditif] = useState('second');
-  const [checkedAlbinos, setCheckedAlbinos] = useState('second');
-  const [checkedAutres, setCheckedAutres] = useState('second');
-  const [checkedVisuel, setCheckedVisuel] = useState('second');
-  const [checkedMoteur, setCheckedMoteur] = useState('second');
+  const [checkedMental, setCheckedMental] = useState('');
+  const [checkedAuditif, setCheckedAuditif] = useState('');
+  const [checkedAlbinos, setCheckedAlbinos] = useState('');
+  const [checkedAutres, setCheckedAutres] = useState('');
+  const [checkedVisuel, setCheckedVisuel] = useState('');
+  const [checkedMoteur, setCheckedMoteur] = useState('');
 
   const [mental, setMental] = useState('');
   const [auditif, setAuditif] = useState('');
@@ -719,7 +725,7 @@ const calculAge=async (annee:any,mois:any,jour:any)=>{
   const [lienParenteAvecChefMenage, setLienParenteAvecChefMenage] = useState('');
   const [repondant, setRepondant] = useState('');
   const [statut, setStatut] = useState('');
-  const [numeroWuri, setNumeroWuri] = useState(" ");
+  const [numeroWuri, setNumeroWuri] = useState("");
   const [binaryData, setBinaryData] = useState();
 
   const [statutPereBiologique, setStatutPereBiologique] = useState('');
@@ -728,7 +734,7 @@ const calculAge=async (annee:any,mois:any,jour:any)=>{
   const [frequenteAnneeEnCours, setFrequenteAnneeEnCours] = useState('');
   const [plusHauteClasseAchevee, setPlusHauteClasseAchevee] = useState('');
   const [categorieSocioPro, setCategorieSocioPro] = useState('');
-  const [topCategorieSocioPro, setTopCategorieSocioPro] = useState('C#Sans emploi');
+  const [topCategorieSocioPro, setTopCategorieSocioPro] = useState('');
   const [sousCategorieSocioPro, setSousCategorieSocioPro] = useState('');
 
   const [numeroOrdreMere, setNumeroOrdreMere] = useState('');
@@ -749,6 +755,51 @@ const calculAge=async (annee:any,mois:any,jour:any)=>{
 
   const [ok2,setOk2]=useState(false)
   const [ok3,setOk3]=useState(false)
+
+  const uniqueOptions=(items:any[],code:string,label:string)=>Array.from(
+    new Map(items.filter(item=>item[code]).map(item=>[
+      String(item[code]),
+      {key:`${item[code]}#${item[label]}`,value:String(item[label] || item[code])},
+    ])).values(),
+  )
+  const selectedCode=(value:string)=>String(value || '').split('#')[0]
+  const regionOptions:any[]=uniqueOptions(territoires,'codeRegion','nomRegion')
+  const provinceOptions:any[]=uniqueOptions(
+    territoires.filter(item=>String(item.codeRegion)===selectedCode(regionProvenance)),
+    'codeProvince','nomProvince',
+  )
+  const communeOptions:any[]=uniqueOptions(
+    territoires.filter(item=>String(item.codeProvince)===selectedCode(provinceProvenance)),
+    'codeCommune','nomCommune',
+  )
+  const localiteOptions:any[]=uniqueOptions(
+    territoires.filter(item=>String(item.codeCommune)===selectedCode(communeProvenance)),
+    'codeLocalite','libelleLocalite',
+  )
+  const isOtherProfessionalCategory=String(categorieSocioPro).split('#')[1]?.trim().toLowerCase().startsWith('autre')
+  const provenanceInvalid=selectedCode(statut)==='2' && (!regionProvenance || !provinceProvenance || !communeProvenance || !localiteProvenance)
+  const otherProfessionalInvalid=isOtherProfessionalCategory && autreCategorieProfessionnelle.trim().length<2
+
+  const loadTerritories=async()=>{
+    const key:any=await getRealmKey2()
+    const realm=new Realm({path:'rsucollecte.realm',encryptionKey:new Uint8Array(key)})
+    setTerritoires(Array.from(realm.objects('localites')).map(item=>JSON.parse(JSON.stringify(item))))
+    realm.close()
+  }
+
+  useEffect(()=>{
+    if(selectedCode(statut)==='1'){
+      setPays(''); setRegionProvenance(''); setProvinceProvenance(''); setCommuneProvenance(''); setLocaliteProvenance('')
+    }else if(selectedCode(statut)==='2'){
+      setPays('')
+    }else if(selectedCode(statut)==='3'){
+      setRegionProvenance(''); setProvinceProvenance(''); setCommuneProvenance(''); setLocaliteProvenance('')
+    }
+  },[statut])
+
+  useEffect(()=>{
+    if(!isOtherProfessionalCategory) setAutreCategorieProfessionnelle('')
+  },[isOtherProfessionalCategory])
 
   const [ok4,setOk4]=useState(false)
   const [selectedItems2, setSelectedItems2] = useState([]);
@@ -930,6 +981,7 @@ const calculAge=async (annee:any,mois:any,jour:any)=>{
       return el.key==section3_2[0].statut
     })
     setDefaultStatut(x4[0])
+    setStatut(String(section3_2[0].statut || '').startsWith('3#') ? '3#Réfugié' : section3_2[0].statut || '')
 
     let x44=dataTopCategorie.filter(function(el){
       return el.key==section3_2[0].topCategorieSocioPro
@@ -958,6 +1010,7 @@ let xnt=dataTravailPas.filter(function(el){
   return el.key==section3_2[0].categorieSocioPro
 })
 setDefaultTravailPas(xnt[0])
+setCategorieSocioPro(section3_2[0].categorieSocioPro || '')
 
 
 
@@ -976,20 +1029,28 @@ setDefaultTravailPropreCompte(xpc[0])
       return el.key==section3_2[0].terrain
     })
     setDefaultTerrain(terrain[0])
+    setTerrain(section3_2[0].terrain || '')
 
     let lire=dataLire.filter(function(el){
       return el.key==section3_2[0].lire
     })
     setDefaultLire(lire[0])
+    setLire(section3_2[0].lire || '')
     let travail=dataTravail.filter(function(el){
       return el.key==section3_2[0].travail
     })
     setDefaultTravail(travail[0])
+    setTravail(section3_2[0].travail || '')
 
 
     setNumeroWuri(section3_2[0].numeroWuri)
     setNumeroJustificatifWuri(section3_2[0].rid)
     setPays(section3_2[0].paysOrigineRefugie)
+    setRegionProvenance(section3_2[0].regionProvenance || '')
+    setProvinceProvenance(section3_2[0].provinceProvenance || '')
+    setCommuneProvenance(section3_2[0].communeProvenance || '')
+    setLocaliteProvenance(section3_2[0].localiteProvenance || '')
+    setAutreCategorieProfessionnelle(section3_2[0].autreCategorieProfessionnelle || '')
     setLieuDoc(section3_2[0].lieuDoc)
     
     setYear(section3_2[0].dateDoc.split('-')[2])
@@ -1151,6 +1212,7 @@ useEffect(()=>{
   getPresence()
   info()
   loadMembers()
+  loadTerritories()
  
   getPermis()
 
@@ -1893,14 +1955,25 @@ save={'key'}
 inputStyles={styles.selectT}
 boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%'}}
        dropdownTextStyles={styles.drop}  maxHeight={200}
-  setSelected={(value:any)=>{ setStatut(value)    }}
+  setSelected={(value:any)=>{setStatut(value)}}
        defaultOption={defaultStatut}
            placeholder={"Selectionner le statut"}
             data={dataStatut}
       />
 </View>
 
-{statut=="3#Réfugiés" ?(<View>
+{selectedCode(statut)==="2" ?(<View>
+  <Text style={regionProvenance.length===0?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S3Q15_2. </Text>Région de provenance *</Text>
+  <SelectList save={'key'} inputStyles={styles.selectT} boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%'}} dropdownTextStyles={styles.drop} setSelected={(value:any)=>{setRegionProvenance(value);setProvinceProvenance('');setCommuneProvenance('');setLocaliteProvenance('')}} defaultOption={regionOptions.find(item=>item.key===regionProvenance)} placeholder={'Sélectionner la région'} data={regionOptions}/>
+  <Text style={provinceProvenance.length===0?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S3Q15_3. </Text>Province de provenance *</Text>
+  <SelectList save={'key'} inputStyles={styles.selectT} boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%'}} dropdownTextStyles={styles.drop} setSelected={(value:any)=>{setProvinceProvenance(value);setCommuneProvenance('');setLocaliteProvenance('')}} defaultOption={provinceOptions.find(item=>item.key===provinceProvenance)} placeholder={'Sélectionner la province'} data={provinceOptions}/>
+  <Text style={communeProvenance.length===0?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S3Q15_4. </Text>Commune de provenance *</Text>
+  <SelectList save={'key'} inputStyles={styles.selectT} boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%'}} dropdownTextStyles={styles.drop} setSelected={(value:any)=>{setCommuneProvenance(value);setLocaliteProvenance('')}} defaultOption={communeOptions.find(item=>item.key===communeProvenance)} placeholder={'Sélectionner la commune'} data={communeOptions}/>
+  <Text style={localiteProvenance.length===0?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S3Q15_5. </Text>Localité de provenance *</Text>
+  <SelectList save={'key'} inputStyles={styles.selectT} boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%'}} dropdownTextStyles={styles.drop} setSelected={(value:any)=>setLocaliteProvenance(value)} defaultOption={localiteOptions.find(item=>item.key===localiteProvenance)} placeholder={'Sélectionner la localité'} data={localiteOptions}/>
+</View>):(null)}
+
+{selectedCode(statut)==="3" ?(<View>
 
   <Text style={( pays?.length==0)?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S3Q15_1. </Text>Quel est le pays d'origine de <Text style={{color:'black',fontFamily:fonts.Black}}>{prenom}</Text> *</Text>
    {(nomToucher && pays?.length<2)?(<Text style={{color:'#dc143c'}}>Au moins deux caractères</Text>):(null)}
@@ -2415,7 +2488,7 @@ save={'key'}
 inputStyles={styles.selectT}
 boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%'}}
        dropdownTextStyles={styles.drop}  maxHeight={350}
-  setSelected={(value:any)=>{setCategorieSocioPro(value)}}
+  setSelected={(value:any)=>{setCategorieSocioPro(value);setAutreCategorieProfessionnelle('')}}
        
            placeholder={"Selectionner une catégorie"}
             data={dataTravailSalarie}
@@ -2431,7 +2504,7 @@ save={'key'}
 inputStyles={styles.selectT}
 boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%'}}
        dropdownTextStyles={styles.drop}  maxHeight={350}
-  setSelected={(value:any)=>{setCategorieSocioPro(value)}}
+  setSelected={(value:any)=>{setCategorieSocioPro(value);setAutreCategorieProfessionnelle('')}}
        
            placeholder={"Selectionner une categorie"}
             data={dataTravailNonSalarie}
@@ -2448,7 +2521,7 @@ inputStyles={styles.selectT}
 boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%'}}
        dropdownTextStyles={styles.drop}
   maxHeight={350}
-  setSelected={(value:any)=>{setCategorieSocioPro(value)}}
+  setSelected={(value:any)=>{setCategorieSocioPro(value);setAutreCategorieProfessionnelle('')}}
        
        
            placeholder={"Selectionner une categorie"}
@@ -2456,6 +2529,11 @@ boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%'}}
             defaultOption={defaultTravailPas}
       />
 
+</View>):(null)}
+
+{isOtherProfessionalCategory ?(<View style={{paddingTop:5}}>
+  <Text style={autreCategorieProfessionnelle.trim().length<2?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S3Q26_2_1. </Text>Autre catégorie professionnelle à préciser *</Text>
+  <TextInput value={autreCategorieProfessionnelle} placeholder={'Préciser la catégorie professionnelle'} placeholderTextColor={'black'} style={styles.tInput} onChangeText={(value)=>setAutreCategorieProfessionnelle(value)}/>
 </View>):(null)}
 
 
@@ -2692,6 +2770,11 @@ onPress={async ()=>{
       exist[0].listeDocIdentite=doc,
       exist[0].terrain=terrain,
       exist[0].paysOrigineRefugie=pays,
+      exist[0].regionProvenance=regionProvenance,
+      exist[0].provinceProvenance=provinceProvenance,
+      exist[0].communeProvenance=communeProvenance,
+      exist[0].localiteProvenance=localiteProvenance,
+      exist[0].autreCategorieProfessionnelle=autreCategorieProfessionnelle,
       exist[0].lire=lire,
       exist[0].travail=travail,
       exist[0].listeMaladieChronique=maladies,
@@ -2733,6 +2816,11 @@ onPress={async ()=>{
             numeroMenage:auth?.menageCourant.code,
             photo:auth?.photo,
             paysOrigineRefugie:pays,
+            regionProvenance:regionProvenance,
+            provinceProvenance:provinceProvenance,
+            communeProvenance:communeProvenance,
+            localiteProvenance:localiteProvenance,
+            autreCategorieProfessionnelle:autreCategorieProfessionnelle,
             numeroOrdre:auth?.numeroOdreCourant.toString(),
             terrain:terrain,
             lire:lire,
@@ -2954,6 +3042,11 @@ if(await valideDate(day, month, year)){
       exist[0].repondant=repondant,
       exist[0].statut=statut,
       exist[0].paysOrigineRefugie=pays,
+      exist[0].regionProvenance=regionProvenance,
+      exist[0].provinceProvenance=provinceProvenance,
+      exist[0].communeProvenance=communeProvenance,
+      exist[0].localiteProvenance=localiteProvenance,
+      exist[0].autreCategorieProfessionnelle=autreCategorieProfessionnelle,
       exist[0].maladieChronique=maladieChronique,
       exist[0].dateDoc=day+'-'+month+'-'+year,
       exist[0].lieuDoc=lieuDoc?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s]/gi, '').toUpperCase()
@@ -3012,6 +3105,11 @@ if(await valideDate(day, month, year)){
             lire:lire,
             travail:travail,
             paysOrigineRefugie:pays,
+            regionProvenance:regionProvenance,
+            provinceProvenance:provinceProvenance,
+            communeProvenance:communeProvenance,
+            localiteProvenance:localiteProvenance,
+            autreCategorieProfessionnelle:autreCategorieProfessionnelle,
             listeMaladieChronique:maladies,
             brancheActivite:brancheActivite,
             serviceOuProduitEmployeur:serviceOuProduitEmployeur,
@@ -3057,7 +3155,9 @@ style={
     (selectedItems2.includes("1#CNIB") && act=="2#Non" && justification.length==0)||
     (handicap && (visuel+moteur+albinos+mental+auditif+autrePreciser+nanisme+begaignement).length==0)||
     (maladieChronique=="1#Oui" && selectedItems2M.length==0)||
-    (statut=="3#Réfugiés" && pays.length==0)||
+    (selectedCode(statut)==="3" && pays.length==0)||
+    provenanceInvalid||
+    otherProfessionalInvalid||
     (Number(auth?.ageContext)>=15 && selectedItems2.length==0)||
     (ref && typeDoc.length==0)|| 
     (Number(auth?.numeroOdreCourant)==1 && terrain.length==0) ||
@@ -3105,7 +3205,9 @@ disabled={
     (maladieChronique=="1#Oui" && selectedItems2M.length==0)||
     (Number(auth?.ageContext)>=15 && selectedItems2.length==0)||
 
-    (statut=="3#Réfugiés" && pays.length==0)||
+    (selectedCode(statut)==="3" && pays.length==0)||
+    provenanceInvalid||
+    otherProfessionalInvalid||
    
     (Number(auth?.numeroOdreCourant)==1 && terrain.length==0) ||
     (ref && typeDoc.length==0)||
@@ -3231,6 +3333,11 @@ if(await valideDate(day, month, year)){
       exist[0].repondant=repondant,
       exist[0].statut=statut,
       exist[0].paysOrigineRefugie=pays,
+      exist[0].regionProvenance=regionProvenance,
+      exist[0].provinceProvenance=provinceProvenance,
+      exist[0].communeProvenance=communeProvenance,
+      exist[0].localiteProvenance=localiteProvenance,
+      exist[0].autreCategorieProfessionnelle=autreCategorieProfessionnelle,
       exist[0].maladieChronique=maladieChronique,
       exist[0].dateDoc=day+'-'+month+'-'+year,
       exist[0].lieuDoc=lieuDoc?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s]/gi, '').toUpperCase()
@@ -3289,6 +3396,11 @@ if(await valideDate(day, month, year)){
             travail:travail,
             brancheActivite:brancheActivite,
             paysOrigineRefugie:pays,
+            regionProvenance:regionProvenance,
+            provinceProvenance:provinceProvenance,
+            communeProvenance:communeProvenance,
+            localiteProvenance:localiteProvenance,
+            autreCategorieProfessionnelle:autreCategorieProfessionnelle,
             serviceOuProduitEmployeur:serviceOuProduitEmployeur,
             justificationActCnib:justification
   

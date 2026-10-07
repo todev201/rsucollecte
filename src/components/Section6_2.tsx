@@ -12,6 +12,7 @@ import Dialog from "react-native-dialog";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getRealmKey2 } from '../utilities/utilities';
 import { useInactivity } from '../../Session';
+import {computeNonProductiveAssetsTotal} from '../utilities/householdCalculations';
 
 // create a component
 const dataOrdi=[
@@ -94,6 +95,11 @@ const Section6_2 = ({navigation}) => {
 
     const[decodeur,setDecodeur]=useState('')
     const[plaqueSolaire,setPlaqueSolaire]=useState('')
+    const nonProductiveAssetsTotal = () => computeNonProductiveAssetsTotal([
+      auto, moto, velo, television, posteRadio, climatiseur, telephoneMobil,
+      microOnde, cuisiniere, foyerAmeliore, matelas, decodeur, plaqueSolaire,
+      ventilateurBrasseur,
+    ]).toString()
     const [agence, setAgence] = useState('ISSP');
   
 
@@ -114,6 +120,7 @@ const Section6_2 = ({navigation}) => {
             })
             //console.log("x1",x1[0])
             setDefaultOrdi(x2[0])
+            setTOrdi(exist[0].possedeOrdi)
            setAuto(exist[0].auto)
            setClimatiseur(exist[0].climatiseur)
            setCuisiniere(exist[0].cuisiniere)
@@ -290,7 +297,7 @@ onChangeText={(value)=>{
 <Text style={( ordi.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
 
   
-    <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_14. </Text>
+    <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q1_20. </Text>
     Le ménage possède t-il un ordinateur ? *</Text>
 
 <SelectList
@@ -706,14 +713,14 @@ onChangeText={(value)=>{
   style={styles.tInput}
   
   /><Text style={styles.tText}>
-        <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_13. </Text>
+        <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_14. </Text>
        Nombre de biens non productifs possédés par votre ménage *</Text>
 
 <TextInput 
- value={(Number(auto)+Number(moto)+Number(ventilateurBrasseur)+Number(velo)+Number(television)+Number(posteRadio)+Number(climatiseur)+Number(telephoneMobil)+Number(microOnde)+Number(cuisiniere)+Number(foyerAmeliore)+Number(matelas)+Number(decodeur)+Number(plaqueSolaire)).toString()}
+ value={nonProductiveAssetsTotal()}
  editable={false}
  onChangeText={()=>{
-   setBienNonPro((Number(auto)+Number(moto)+Number(ventilateurBrasseur)+Number(velo)+Number(television)+Number(posteRadio)+Number(climatiseur)+Number(telephoneMobil)+Number(microOnde)+Number(cuisiniere)+Number(foyerAmeliore)+Number(matelas)+Number(decodeur)+Number(plaqueSolaire)).toString())
+   setBienNonPro(nonProductiveAssetsTotal())
  }}
 
 placeholderTextColor={'black'}
@@ -794,7 +801,7 @@ onPress={async ()=>{
        exist[0].auto=auto,
        exist[0].moto=moto,
        exist[0].velo=velo,
-       exist[0].bienNonPro=(Number(auto)+Number(moto)+Number(velo)+Number(television)+Number(posteRadio)+Number(climatiseur)+Number(telephoneMobil)+Number(microOnde)+Number(cuisiniere)+Number(foyerAmeliore)+Number(matelas)+Number(decodeur)+Number(plaqueSolaire)).toString(),
+       exist[0].bienNonPro=nonProductiveAssetsTotal(),
        exist[0].television=television,
        exist[0].posteRadio=posteRadio,
        exist[0].climatiseur=climatiseur,
@@ -826,7 +833,7 @@ onPress={async ()=>{
        numeroMenage:auth?.menageCourant.code,
        auto:auto,
        moto:moto,
-       bienNonPro:(Number(auto)+Number(moto)+Number(velo)+Number(television)+Number(posteRadio)+Number(climatiseur)+Number(telephoneMobil)+Number(microOnde)+Number(cuisiniere)+Number(foyerAmeliore)+Number(matelas)+Number(decodeur)+Number(plaqueSolaire)).toString(),
+       bienNonPro:nonProductiveAssetsTotal(),
        velo:velo,
        television:television,
        posteRadio:posteRadio,
@@ -964,7 +971,7 @@ onPress={async ()=>{
          exist[0].auto=auto,
          exist[0].moto=moto,
          exist[0].velo=velo,
-         exist[0].bienNonPro=(Number(auto)+Number(moto)+Number(velo)+Number(television)+Number(posteRadio)+Number(climatiseur)+Number(telephoneMobil)+Number(microOnde)+Number(cuisiniere)+Number(foyerAmeliore)+Number(matelas)+Number(decodeur)+Number(plaqueSolaire)).toString(),
+         exist[0].bienNonPro=nonProductiveAssetsTotal(),
          exist[0].television=television,
          exist[0].posteRadio=posteRadio,
          exist[0].climatiseur=climatiseur,
@@ -996,7 +1003,7 @@ onPress={async ()=>{
          numeroMenage:auth?.menageCourant.code,
          auto:auto,
          moto:moto,
-         bienNonPro:(Number(auto)+Number(moto)+Number(velo)+Number(television)+Number(posteRadio)+Number(climatiseur)+Number(telephoneMobil)+Number(microOnde)+Number(cuisiniere)+Number(foyerAmeliore)+Number(matelas)+Number(decodeur)+Number(plaqueSolaire)).toString(),
+         bienNonPro:nonProductiveAssetsTotal(),
          velo:velo,
          television:television,
          posteRadio:posteRadio,
@@ -1113,7 +1120,7 @@ setChargement(true)
          exist[0].auto=auto,
          exist[0].moto=moto,
          exist[0].velo=velo,
-         exist[0].bienNonPro=(Number(auto)+Number(moto)+Number(velo)+Number(television)+Number(posteRadio)+Number(climatiseur)+Number(telephoneMobil)+Number(microOnde)+Number(cuisiniere)+Number(foyerAmeliore)+Number(matelas)+Number(decodeur)+Number(plaqueSolaire)).toString(),
+         exist[0].bienNonPro=nonProductiveAssetsTotal(),
          exist[0].television=television,
          exist[0].posteRadio=posteRadio,
          exist[0].climatiseur=climatiseur,
@@ -1145,7 +1152,7 @@ setChargement(true)
          numeroMenage:auth?.menageCourant.code,
          auto:auto,
          moto:moto,
-         bienNonPro:(Number(auto)+Number(moto)+Number(velo)+Number(television)+Number(posteRadio)+Number(climatiseur)+Number(telephoneMobil)+Number(microOnde)+Number(cuisiniere)+Number(foyerAmeliore)+Number(matelas)+Number(decodeur)+Number(plaqueSolaire)).toString(),
+         bienNonPro:nonProductiveAssetsTotal(),
          velo:velo,
          television:television,
          posteRadio:posteRadio,

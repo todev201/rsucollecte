@@ -12,6 +12,7 @@ import AntDesign from 'react-native-vector-icons/AntDesign';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {COLORS, FONTS, RADIUS, SHADOWS, SPACING} from '../../theme';
+import {HOUSEHOLD_SOURCES} from '../../utilities/utilities';
 
 type TodoItemProps = PropsWithChildren<{todo: any}>;
 
@@ -27,10 +28,13 @@ const MenageItem2 = ({todo}: TodoItemProps) => {
     return () => clearTimeout(handlerTimeOut);
   }, [chargement]);
 
-  const nomComplet =
+  const isLocal=todo.source===HOUSEHOLD_SOURCES.LOCAL;
+  const nomComplet = todo.nomRepondant || todo.prenomRepondant
+    ? (
     todo.surnomRepondant?.length > 0
       ? `${todo.nomRepondant} ${todo.prenomRepondant} dit ${todo.surnomRepondant}`
-      : `${todo.nomRepondant} ${todo.prenomRepondant}`;
+      : `${todo.nomRepondant} ${todo.prenomRepondant}`)
+    : `Ménage local ${String(todo.localHouseholdId || '').slice(-10)}`;
 
   return (
     <TouchableOpacity
@@ -39,7 +43,7 @@ const MenageItem2 = ({todo}: TodoItemProps) => {
       onPress={async () => {
         auth?.menageCourantEdit(todo);
         auth?.editionEdit('Oui');
-        await AsyncStorage.setItem('TAILLE', todo['tailleMenage'].toString());
+        await AsyncStorage.setItem('TAILLE', String(todo['tailleMenage'] ?? ''));
         navigation.navigate('Identification du ménage');
       }}>
       {chargement && (
@@ -64,9 +68,9 @@ const MenageItem2 = ({todo}: TodoItemProps) => {
         </View>
         <View style={styles.infoRow}>
           <FontAwesome name="home" size={12} color={COLORS.textMuted} />
-          <Text style={styles.infoText}>
-            Concession {todo.numeroConcession}
-            {todo.numeroMenage ? `  •  Ménage ${todo.numeroMenage}` : ''}
+          <Text style={styles.infoText}>{isLocal
+            ? `${todo.statutLocal || 'NON ENVOYÉ'} • ${String(todo.localHouseholdId || '').slice(-10)}`
+            : `Concession ${todo.numeroConcession}${todo.numeroMenage ? ` • Ménage ${todo.numeroMenage}` : ''}`}
           </Text>
         </View>
         {todo.nomRepresentantConcession?.length > 0 && (
@@ -86,7 +90,8 @@ const MenageItem2 = ({todo}: TodoItemProps) => {
           style={styles.iconBtn}
           onPress={async () => {
             auth?.menageCourantEdit(todo);
-            await AsyncStorage.setItem('TAILLE', todo['tailleMenage'].toString());
+            auth?.editionEdit('Oui');
+            await AsyncStorage.setItem('TAILLE', String(todo['tailleMenage'] ?? ''));
             navigation.navigate('Identification du ménage');
           }}>
           <AntDesign name="edit" size={18} color={COLORS.primary} />
@@ -96,7 +101,8 @@ const MenageItem2 = ({todo}: TodoItemProps) => {
           onPress={async () => {
             setChargement(true);
             auth?.menageCourantEdit(todo);
-            await AsyncStorage.setItem('TAILLE', todo['tailleMenage'].toString());
+            auth?.editionEdit('Oui');
+            await AsyncStorage.setItem('TAILLE', String(todo['tailleMenage'] ?? ''));
             navigation.navigate('Recapitulatif des données saisies');
             setChargement(false);
           }}>

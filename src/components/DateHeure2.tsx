@@ -8,6 +8,8 @@ import { fonts } from '../fonts';
 import useAuth from '../utilities/hook/useAuth';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import { getRealmKey2 } from '../utilities/utilities';
+import {validateHouseholdMembers} from '../utilities/householdMembers';
+import {computeCollectionDuration} from '../utilities/householdCalculations';
 
 const DateHeure2 = ({navigation}) => {
   const auth=useAuth()
@@ -16,16 +18,43 @@ const DateHeure2 = ({navigation}) => {
   const [heure, setHeure] = useState('')
   const [dateString, setDateString] = useState('')
 
+ const guardMembers=async ()=>{
+  const validation=await validateHouseholdMembers(String(auth?.menageCourant?.code ?? ''))
+  if(!validation.valid){
+    Alert.alert('Collecte impossible',validation.errors.join('\n'),[
+      {text:'Retour aux membres',onPress:()=>navigation.replace('Liste des membres')},
+    ])
+    return false
+  }
+  return true
+ }
+
+ const getPhoneDateTime=()=>{
+  const now=new Date()
+  return {
+    date:`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,
+    heure:`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,
+  }
+ }
+
  const getData=async ()=>{
   const key:any=await getRealmKey2()
    let realm = new Realm({path: 'rsucollecte.realm', encryptionKey: new Uint8Array(key)})
-  let  exist=realm.objects("date_fin").filtered(`numeroMenage=='${auth?.menageCourant.code}'`)
+  let exist:any=realm.objects("date_fin").filtered(`numeroMenage=='${auth?.menageCourant.code}'`)
   if(exist.length>0 && auth?.edition=="Oui"){
     setDateString(exist[0].date)
     setHeure(exist[0].heure)
+    const starts:any=realm.objects('date_debut').filtered('numeroMenage == $0',auth?.menageCourant.code)
+    const duration=starts.length>0
+      ? computeCollectionDuration(starts[0].date,starts[0].heure,exist[0].date,exist[0].heure)
+      : ''
+    realm.write(()=>{
+      exist[0].duree=duration
+    })
   }else {
-    setDateString(date.toISOString().split('T')[0])
-    setHeure(date.toISOString().split('T')[1].split('.')[0].substring(0,5))
+    const phoneDateTime=getPhoneDateTime()
+    setDateString(phoneDateTime.date)
+    setHeure(phoneDateTime.heure)
     
   }
    console.log('')
@@ -34,6 +63,7 @@ const DateHeure2 = ({navigation}) => {
  }
 
   useEffect(()=>{
+    guardMembers()
   
     navigation.setOptions({headerRight: () => (
       <View style={{flexDirection:'row'}}>
@@ -85,7 +115,7 @@ style={[styles.tInput]}
   value={heure}
   placeholder='Heure de fin enrégistrement' 
   onChangeText={(value)=>{
-    setHeure(heure)
+    setHeure(value)
   }}
   placeholderTextColor={'black'}
   style={styles.tInput}
@@ -104,55 +134,49 @@ marginBottom:10,
 }}
 
 onPress={async ()=>{
+  if(!(await guardMembers())) return
   let exist:any=[]
   const key:any=await getRealmKey2()
   let realm = new Realm({path: 'rsucollecte.realm', encryptionKey: new Uint8Array(key)})
   exist=realm.objects("date_fin").filtered(`numeroMenage=='${auth?.menageCourant.code}'`)
 
- if(exist.length>0 && auth?.edition=="Non"){
+ if(exist.length>0){
    
    
    console.log("date fin existante ",exist[0].date)
  
-   realm.write(() => {
-
-     
-    exist[0].heure=date.toISOString().split('T')[1].split('.')[0].substring(0,5),
-    exist[0].date=dateString
+  const phoneDateTime=getPhoneDateTime()
+  const starts:any=realm.objects('date_debut').filtered('numeroMenage == $0',auth?.menageCourant.code)
+  const duration=starts.length>0
+    ? computeCollectionDuration(starts[0].date,starts[0].heure,phoneDateTime.date,phoneDateTime.heure)
+    : ''
+  setDateString(phoneDateTime.date)
+  setHeure(phoneDateTime.heure)
+  realm.write(() => {
+   exist[0].heure=phoneDateTime.heure
+   exist[0].date=phoneDateTime.date
+   exist[0].duree=duration
     
    }
 )
 
  }
- else if(exist.length>0 && auth?.edition=="Oui"){
-   
-   
-  console.log("date fin existante ",exist[0].date)
-
-  /*realm.write(() => {
-
-    
-   exist[0].heure=date.toISOString().split('T')[1].split('.')[0].substring(0,5),
-   exist[0].date=dateString
-   
-  }
-)*/
-
-}
  else{
+   const phoneDateTime=getPhoneDateTime()
+   const starts:any=realm.objects('date_debut').filtered('numeroMenage == $0',auth?.menageCourant.code)
+   const duration=starts.length>0
+    ? computeCollectionDuration(starts[0].date,starts[0].heure,phoneDateTime.date,phoneDateTime.heure)
+    : ''
    realm.write(()=>{
      realm.create('date_fin', {
        numeroMenage:auth?.menageCourant.code,
-       heure:heure,
-       date:dateString
- 
-      
+      heure:phoneDateTime.heure,
+      date:phoneDateTime.date,
+      duree:duration,
      })
-     ; 
    })
-   realm.close()
-
- }
+}
+  realm.close()
  
   navigation.navigate('Recapitulatif des données saisies')}}>
 <Text style={{textAlign:'center',color:'white',fontSize:20}}>

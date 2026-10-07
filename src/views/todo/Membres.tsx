@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   Button,
   ScrollView,
+  Alert,
 } from 'react-native';
 import useAuth from '../../utilities/hook/useAuth';
 import MembreItem from './ItemMembre';
@@ -18,6 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {getRealmKey2} from '../../utilities/utilities';
 import {COLORS, FONTS, RADIUS, SHADOWS, SPACING} from '../../theme';
 import {useFocusEffect} from '@react-navigation/native';
+import {validateHouseholdMembers} from '../../utilities/householdMembers';
 
 const ListMembre = ({navigation}) => {
   let section3_2: any = [];
@@ -122,10 +124,20 @@ const ListMembre = ({navigation}) => {
 
       <TouchableOpacity
         style={styles.secondaryBtn}
-        onPress={() => navigation.navigate('Logement,eau et assainissement')}
+        onPress={async () => {
+          const validation = await validateHouseholdMembers(
+            String(auth?.menageCourant?.code ?? ''),
+          );
+          if (!validation.valid) {
+            Alert.alert('Membres incomplets', validation.errors.join('\n'));
+            await reload();
+            return;
+          }
+          navigation.navigate('Logement,eau et assainissement');
+        }}
         activeOpacity={0.85}>
         <AntDesign name="arrowright" size={18} color={COLORS.primary} style={{marginRight: 8}} />
-        <Text style={styles.secondaryBtnText}>Section suivante</Text>
+        <Text style={styles.secondaryBtnText}>Terminer la saisie des membres</Text>
       </TouchableOpacity>
 
       {/* Barre de rafraîchissement */}

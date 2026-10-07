@@ -10,8 +10,9 @@ import useAuth from '../utilities/hook/useAuth';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import { ActivityIndicator } from 'react-native-paper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getRealmKey2 } from '../utilities/utilities';
+import { getRealmKey2, HOUSEHOLD_LOCAL_STATUSES, HOUSEHOLD_SOURCES } from '../utilities/utilities';
 import { useInactivity } from '../../Session';
+import { SelectList } from 'react-native-dropdown-select-list';
 
 
 
@@ -19,11 +20,23 @@ import { useInactivity } from '../../Session';
 
 Icon.loadFont();
 
+const householdTypes=[
+  {key:'1#Ménage ordinaire',value:'Ménage ordinaire'},
+  {key:'2#Ménage collectif',value:'Ménage collectif'},
+]
+
+const householdStatuses=[
+  {key:'1#Résident',value:'Résident'},
+  {key:'2#PDI',value:'PDI'},
+  {key:'3#Réfugié',value:'Réfugié'},
+]
+
 
 const Section1 = ({navigation}) => {
       const resetTimer = useInactivity();
 
   const auth=useAuth()
+  const isLocalHousehold = auth?.menageCourant?.source === HOUSEHOLD_SOURCES.LOCAL
   const [date, setDate] = useState(new Date())
   const [heure, setHeure] = useState('')
   const [longitude,setLongitude]=useState('')
@@ -54,6 +67,19 @@ const Section1 = ({navigation}) => {
   const [quartier,setQuartier]=useState('')
   const [taille,setTaille]=useState('')
   const [numero,setNumero]=useState('')
+  const [typeMenage,setTypeMenage]=useState('')
+  const [statutMenage,setStatutMenage]=useState('')
+
+  const touchLocalHousehold = (realm:any) => {
+    if (!isLocalHousehold) return
+    const localHouseholdId = auth?.menageCourant?.code
+    const household:any = realm.objectForPrimaryKey('menages', localHouseholdId)
+    if (household?.localHouseholdId === localHouseholdId) {
+      household.statutLocal = HOUSEHOLD_LOCAL_STATUSES.EN_COURS
+      household.dateDerniereModification = new Date().toISOString()
+    }
+  }
+
 
  
 
@@ -98,12 +124,20 @@ const Section1 = ({navigation}) => {
   }
 
 useEffect(()=>{
-
- setZoneDenombrement(auth?.localiteCourante.libelleLocalite)
- if(auth?.localiteCourante.libelleLocalite.split('_')[0]){
-  setLocalite(auth?.localiteCourante.libelleLocalite.split('_')[0])
+ const localiteCourante = auth?.localiteCourante || {}
+ setZoneDenombrement(
+  isLocalHousehold
+    ? String(localiteCourante.nomZdc || localiteCourante.numeroZdc || '')
+    : (localiteCourante.libelleLocalite || '')
+ )
+ if(localiteCourante.libelleLocalite){
+  setLocalite(
+    isLocalHousehold
+      ? localiteCourante.libelleLocalite
+      : localiteCourante.libelleLocalite.split('_')[0]
+  )
  }
-},[zoneDenombrement])
+},[auth?.localiteCourante, isLocalHousehold])
 
 
 useEffect(()=>{
@@ -137,9 +171,11 @@ const getAgence=async ()=>{
 }
 
  const getData=async ()=>{
+   const localiteCourante = auth?.localiteCourante || {}
+   const menageCourant = auth?.menageCourant || {}
    const key= await getRealmKey2()
      let realm = new Realm({path: 'rsucollecte.realm', encryptionKey: new Uint8Array(key)})
-  let section1= realm.objects("section1").filtered(`numeroMenage=='${auth?.menageCourant.code}'`)
+  let section1= realm.objects("section1").filtered('numeroMenage == $0', auth?.menageCourant.code)
   if (section1.length>0) {
     setQuartier(section1[0].quartier)
     //console.log('Section 1 :::::: ',section1[0])
@@ -149,6 +185,8 @@ const getAgence=async ()=>{
     setLatitude(section1[0].latitude)
     setLongitude(section1[0].longitude)
     setPrecision(section1[0].precision)
+    setTypeMenage(section1[0].typeMenage || '')
+    setStatutMenage(section1[0].statutMenage || '')
     setLoading(false)
     //console.log("Section 1",section1)
   
@@ -205,15 +243,15 @@ const getAgence=async ()=>{
   })
 }*/
   //console.log("Section 1",section1)
-  setCodeRegion(auth?.localiteCourante['codeRegion'])
-  setNomRegion(auth?.localiteCourante['nomRegion'])
-  setCodeProvince(auth?.localiteCourante['codeProvince'])
-  setNomProvince(auth?.localiteCourante['nomProvince'])
-  setCodeCommune(auth?.localiteCourante['codeCommune'])
-  setNomCommune(auth?.localiteCourante['nomCommune'])
-  setNumero(auth?.menageCourant['code'].toString())
-  setTaille(auth?.menageCourant['tailleMenage'].toString())
-  setResidence(auth?.localiteCourante['milieuResidence'])
+  setCodeRegion(localiteCourante.codeRegion || '')
+  setNomRegion(localiteCourante.nomRegion || '')
+  setCodeProvince(localiteCourante.codeProvince || '')
+  setNomProvince(localiteCourante.nomProvince || '')
+  setCodeCommune(localiteCourante.codeCommune || '')
+  setNomCommune(localiteCourante.nomCommune || '')
+  setNumero(menageCourant.code?.toString() || '')
+  setTaille(section1.length > 0 ? section1[0].taille : (menageCourant.tailleMenage?.toString() || ''))
+  setResidence(localiteCourante.milieuResidence || '')
 
   if(residence=='Urbain'){
     setResidence2('1')
@@ -236,12 +274,36 @@ useEffect(()=>{
 },[])
 
 
+
   
 
     return (
       <ScrollView>
 
 <View style={styles.container}>
+
+<Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S1Q10_1_1_M. </Text>Type de ménage *</Text>
+<SelectList
+  save={'key'}
+  inputStyles={{color:'black'}}
+  boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%',marginBottom:12}}
+  dropdownTextStyles={{color:'black'}}
+  setSelected={(value:string)=>setTypeMenage(value)}
+  defaultOption={householdTypes.find(item=>item.key===typeMenage)}
+  placeholder={'Sélectionner le type de ménage'}
+  data={householdTypes}
+/>
+<Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S1Q10_1_2_M. </Text>Statut du ménage *</Text>
+<SelectList
+  save={'key'}
+  inputStyles={{color:'black'}}
+  boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%',marginBottom:12}}
+  dropdownTextStyles={{color:'black'}}
+  setSelected={(value:string)=>setStatutMenage(value)}
+  defaultOption={householdStatuses.find(item=>item.key===statutMenage)}
+  placeholder={'Sélectionner le statut du ménage'}
+  data={householdStatuses}
+/>
 
    { /*<Text style={styles.tText}>Code région *</Text>
 
@@ -426,7 +488,6 @@ onChangeText={(value)=>{setNumero(value)}}
 <TextInput 
  value={longitude}
   placeholder="Longitude" 
-  editable={false}
   placeholderTextColor={'black'}
   style={[styles.tInput2, {backgroundColor:'gray'}]}
   onChangeText={(value)=>{setLongitude(value)}}
@@ -437,7 +498,6 @@ onChangeText={(value)=>{setNumero(value)}}
 
 <TextInput 
  value={latitude}
- editable={false}
   placeholder="Latitude" 
   onChangeText={(value)=>{setLatitude(value)}}
   
@@ -453,7 +513,6 @@ onChangeText={(value)=>{setNumero(value)}}
 <TextInput 
  value={precision}
   placeholder="Précision" 
-  editable={false}
   placeholderTextColor={'black'}
   style={[styles.tInput2, {backgroundColor:'gray'}]}
   onChangeText={(value)=>{setPrecision(value)}}
@@ -461,10 +520,9 @@ onChangeText={(value)=>{setNumero(value)}}
   />
             </View>):(null)  }
 
-<Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S8Q3_1. </Text> Taille du ménage (Pré-identifiée) *</Text>
+{!isLocalHousehold && <><Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S8Q3_1. </Text> Taille du ménage (Pré-identifiée) *</Text>
 
 <TextInput 
-editable={false}
 onChangeText={(value)=>{setTaille(value)}}
 value={taille}
   placeholder="Taille du ménage" 
@@ -472,7 +530,7 @@ value={taille}
   placeholderTextColor={'black'}
   style={[styles.tInput,{backgroundColor:'gray'}]}
   
-  />         
+  /></>}
               
 
   <View style={{flexDirection:"row",width:'90%',alignItems:'center',justifyContent:'center'}}>
@@ -616,7 +674,7 @@ SECTIONS
       let exist:any=[]
        const key:any=await getRealmKey2()
       let realm = new Realm({path: 'rsucollecte.realm', encryptionKey: new Uint8Array(key)})
-       exist=realm.objects("section1").filtered(`numeroMenage=='${auth?.menageCourant.code}'`)
+       exist=realm.objects("section1").filtered('numeroMenage == $0', auth?.menageCourant.code)
      
       if(exist.length>0){
         
@@ -639,6 +697,8 @@ SECTIONS
           exist[0].quartier=quartier.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s]/gi, '').toUpperCase(),
           exist[0].taille=taille,
           exist[0].zoneDenombrement=zoneDenombrement
+          exist[0].typeMenage=typeMenage
+          exist[0].statutMenage=statutMenage
           
          
         }
@@ -667,12 +727,17 @@ SECTIONS
             quartier:quartier.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s]/gi, '').toUpperCase(),
             zoneDenombrement:zoneDenombrement,
             taille:taille
+            ,typeMenage:typeMenage
+            ,statutMenage:statutMenage
            
           })
           ; 
         })
       
     
+      }
+      if (isLocalHousehold) {
+        realm.write(() => touchLocalHousehold(realm))
       }
       realm.close()
       customAlert("Sauvegarde effectuée")
@@ -695,16 +760,20 @@ SECTIONS
  styles.netxOk}
  disabled={
   agence=="ISSP" && 
- (quartier.length==0||loading)
+ (quartier.length==0||loading||typeMenage.length==0||statutMenage.length==0||typeMenage.startsWith('2#'))
 }
     
      onPress={async ()=>{
+      if(typeMenage.startsWith('2#')){
+        Alert.alert('Ménage collectif','La collecte s’arrête pour un ménage collectif.')
+        return
+      }
       await AsyncStorage.setItem('TAILLE',taille)
      setChargement(true)
       let exist:any=[]
       const key:any=await getRealmKey2()
       let realm = new Realm({path: 'rsucollecte.realm', encryptionKey: new Uint8Array(key)})
-       exist=realm.objects("section1").filtered(`numeroMenage=='${auth?.menageCourant.code}'`)
+       exist=realm.objects("section1").filtered('numeroMenage == $0', auth?.menageCourant.code)
      
       if(exist.length>0){
         
@@ -727,6 +796,8 @@ SECTIONS
           exist[0].quartier=quartier.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s]/gi, '').toUpperCase(),
           exist[0].taille=taille,
           exist[0].zoneDenombrement=zoneDenombrement
+          exist[0].typeMenage=typeMenage
+          exist[0].statutMenage=statutMenage
           
          
         }
@@ -755,12 +826,17 @@ SECTIONS
             quartier:quartier.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s]/gi, '').toUpperCase(),
             zoneDenombrement:zoneDenombrement,
             taille:taille
+            ,typeMenage:typeMenage
+            ,statutMenage:statutMenage
            
           })
           ; 
         })
       
     
+      }
+      if (isLocalHousehold) {
+        realm.write(() => touchLocalHousehold(realm))
       }
       realm.close()
       setChargement(false)

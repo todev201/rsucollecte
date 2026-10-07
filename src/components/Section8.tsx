@@ -10,8 +10,9 @@ import useAuth from '../utilities/hook/useAuth';
 import { SelectList } from 'react-native-dropdown-select-list';
 import Dialog from "react-native-dialog";
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getRealmKey2 } from '../utilities/utilities';
+import { getRealmKey2, HOUSEHOLD_SOURCES } from '../utilities/utilities';
 import { useInactivity } from '../../Session';
+import {getHouseholdMemberAggregates, validateHouseholdMembers} from '../utilities/householdMembers';
 
 // create a component
 const dataOrdi=[
@@ -31,6 +32,9 @@ const Section8 = ({navigation}) => {
     let membres2:any=[]
     let membres3:any=[]
   
+    const auth = useAuth();
+    const isLocalHousehold = auth?.menageCourant?.source === HOUSEHOLD_SOURCES.LOCAL;
+
     const getChefInfo=async ()=>{
 
       await AsyncStorage.setItem('nomChefPre',auth?.menageCourant['nomRepondant'])
@@ -101,82 +105,47 @@ const Section8 = ({navigation}) => {
     }
 
   const loadMembers=async ()=>{
-    //console.log('reload')
-     const key:any=await getRealmKey2()
-    let realm = new Realm({path: 'rsucollecte.realm',encryptionKey: new Uint8Array(key)})
-    section3_1= realm.objects("section3_1").filtered(`numeroMenage=='${auth?.menageCourant.code}'`)
-    section3_2= realm.objects("section3_2").filtered(`numeroMenage=='${auth?.menageCourant.code}'`)
- 
-    for (let index = 0; index < section3_1.length; index++) {
-      section3_1Copy.push(JSON.parse(JSON.stringify(section3_1[index])))   
-  }
-  for (let index = 0; index < section3_2.length; index++) {
-      section3_2Copy.push(JSON.parse(JSON.stringify(section3_2[index])))
-      
-  }
- for (let i = 0; i < section3_1Copy.length; i++) {
-  for (let j = 0; j < section3_2Copy.length; j++) {
- 
-      if((section3_1Copy[i]['numeroMenage']==section3_2Copy[j]['numeroMenage']) &&(section3_1Copy[i]['numeroOrdre']==section3_2Copy[j]['numeroOrdre'])){
-          //membres.push({key:i,partie1:section3_1Copy[i],partie2:section3_2Copy[j]})
-         membres2.push({key:section3_1Copy[i].age,travail:section3_2Copy[j].travail})
-        // membres.push({key:section3_2Copy[j].travail})
-        }  
-
-
-        if((section3_1Copy[i]['numeroMenage']==section3_2Copy[j]['numeroMenage']) &&(section3_1Copy[i]['numeroOrdre']==section3_2Copy[j]['numeroOrdre'])&&(section3_1Copy[i]['numeroOrdre']=="1")){
-          //membres.push({key:i,partie1:section3_1Copy[i],partie2:section3_2Copy[j]})
-         membres3.push(section3_1Copy[i])
-        // membres.push({key:section3_2Copy[j].travail})
-        } 
-       
-
-  }
-  
- }
-    
-
- console.log("Le chef de menage à la collecte======> ",membres3[0])
-
-    const nomChefPre1=auth?.menageCourant['nomRepondant']
-    const prenomChefPre1=  auth?.menageCourant['prenomRepondant']  
-    const telephoneChefPre1= auth?.menageCourant['telRepondant']
-    const nomChefCollect1=  membres3[0].nom
-    const prenomChefCollecte1=membres3[0].prenom
-    const telephoneChefCollecte1=membres3[0].telephone
-
-    if(nomChefPre1 && prenomChefPre1 && telephoneChefPre1 && nomChefCollect1 && prenomChefCollecte1 && telephoneChefCollecte1){
-     setNomChefPre(nomChefPre1)
-    setPrenomChefPre(prenomChefPre1)
-    setTelephoneChefPre(telephoneChefPre1)
-    setNomChefCollecte(nomChefCollect1)
-    setPrenomChefCollecte(prenomChefCollecte1)
-    setTelephoneChefCollecte(telephoneChefCollecte1)
-
+    const validation=await validateHouseholdMembers(String(auth?.menageCourant?.code ?? ''))
+    if(!validation.valid){
+      Alert.alert('Membres incomplets',validation.errors.join('\n'),[
+        {text:'Retour aux membres',onPress:()=>navigation.replace('Liste des membres')},
+      ])
+      return
     }
-    
-    let x=membres2.filter(function(el:any){
-      return Number(el.key)>=0 &&  Number(el.key)<=14
-    })
-   // console.log("Le x  : ",x)
-    setMineur(x.length.toString())
- 
-       
-    let x2=membres2.filter(function(el:any){
-      return el.travail=="1#Oui-salarié" || el.travail=="1#Oui-non salarié"
-    })
-    setPersonneTravail(x2.length.toString())
-   setTailleCollecte(membres2.length.toString())
-   let t:any=await AsyncStorage.getItem('TAILLE')
-   setDifferenceTaille((Number(membres2.length)-Number(t)).toString())
-    console.log("Les membres deja dans la base : ",membres2.length)
-    realm.close()
+    const aggregates=getHouseholdMemberAggregates(validation.members)
+    const chefCollecte=validation.members.find(member=>member.numeroOrdre==='1')?.partie1
+    if (chefCollecte) {
+      setNomChefCollecte(String(chefCollecte.nom ?? ''))
+      setPrenomChefCollecte(String(chefCollecte.prenom ?? ''))
+      setTelephoneChefCollecte(String(chefCollecte.telephone ?? ''))
+    }
+    if (!isLocalHousehold) {
+      setNomChefPre(String(auth?.menageCourant['nomRepondant'] ?? ''))
+      setPrenomChefPre(String(auth?.menageCourant['prenomRepondant'] ?? ''))
+      setTelephoneChefPre(String(auth?.menageCourant['telRepondant'] ?? ''))
+    }
+    setMoinsDe5(aggregates.under5.toString())
+    setCinqAQuatorze(aggregates.age5To14.toString())
+    setQuinzeADixSept(aggregates.age15To17.toString())
+    setDixHuitEtPlus(aggregates.age18Plus.toString())
+    setMineur(aggregates.age0To14.toString())
+    setPersonneTravail(aggregates.working.toString())
+    setTailleCollecte(aggregates.total.toString())
+   if (!isLocalHousehold) {
+    const t = (await AsyncStorage.getItem('TAILLE')) ?? ''
+    setDifferenceTaille((aggregates.total-Number(t)).toString())
+   } else {
+    setDifferenceTaille('')
+   }
   }
-    const auth = useAuth();
     const[confirm,setConfirm]=useState(false)
 
     const[personneTravail,setPersonneTravail]=useState('')
     const[mineur,setMineur]=useState('')
+    const[moinsDe5,setMoinsDe5]=useState('')
+    const[cinqAQuatorze,setCinqAQuatorze]=useState('')
+    const[quinzeADixSept,setQuinzeADixSept]=useState('')
+    const[dixHuitEtPlus,setDixHuitEtPlus]=useState('')
     const[taillePre,setTaillePre]=useState('')
     const[tailleCollecte,setTailleCollecte]=useState('')
     const[differenceTaille,setDifferenceTaille]=useState('')
@@ -210,15 +179,15 @@ const Section8 = ({navigation}) => {
           
           // setMineur(exist[0].mineur)
           // setTailleCollecte(exist[0].tailleCollecte)
-           setTaillePre(exist[0].taillePre)
+           setTaillePre(isLocalHousehold ? '' : exist[0].taillePre)
            setNomChefCollecte(exist[0].nomChefCollecte)
            setPrenomChefCollecte(exist[0].prenomChefCollecte)
-           setNomChefPre(exist[0].nomChefPre)
-           setPrenomChefPre(exist[0].prenomChefPre)
+           setNomChefPre(isLocalHousehold ? '' : exist[0].nomChefPre)
+           setPrenomChefPre(isLocalHousehold ? '' : exist[0].prenomChefPre)
            setTelephoneChefCollecte(exist[0].telephoneChefCollecte)
-           setTelephoneChefPre(exist[0].telephoneChefPre)
-           setExplicationChef(exist[0].explicationChef)
-           setExplicationTaille(exist[0].explicationTaille)
+           setTelephoneChefPre(isLocalHousehold ? '' : exist[0].telephoneChefPre)
+           setExplicationChef(isLocalHousehold ? '' : exist[0].explicationChef)
+           setExplicationTaille(isLocalHousehold ? '' : exist[0].explicationTaille)
 
            //setPersonneTravail(exist[0].personneTravail)
           // setDifferenceTaille(exist[0].differenceTaille)
@@ -237,9 +206,25 @@ const Section8 = ({navigation}) => {
        realm.close() 
     }
   const getTaille=async ()=>{
-      let t:any=await AsyncStorage.getItem('TAILLE')
+      if (isLocalHousehold) {
+        setTaillePre('')
+        return
+      }
+      const t = (await AsyncStorage.getItem('TAILLE')) ?? ''
       setTaillePre(t)
   }
+
+    const historicalNextDisabled = !isLocalHousehold && (
+      (Number(differenceTaille) > 0 && explicationTaille.length < 10) ||
+      ((telephoneChefCollecte !== telephoneChefPre ||
+        nomChefCollecte !== nomChefPre ||
+        prenomChefCollecte !== prenomChefPre) && explicationChef.length < 10)
+    )
+    const historicalNextInvalidStyle = historicalNextDisabled ||
+      (!isLocalHousehold && (
+        (explicationTaille.length > 0 && explicationTaille.length < 10) ||
+        (explicationChef.length > 0 && explicationChef.length < 10)
+      ))
 
     useEffect(()=>{
     
@@ -312,7 +297,21 @@ onChangeText={(value)=>{
     setMineur(value) 
 }}
 />
-   <Text style={( taillePre.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
+   {[
+     ['S8Q2_1', "Nombre d'enfants de moins de 5 ans", moinsDe5],
+     ['S8Q2_2', "Nombre d'enfants de 5 à 14 ans", cinqAQuatorze],
+     ['S8Q2_3', "Nombre de membres de 15 à 17 ans", quinzeADixSept],
+     ['S8Q2_4', "Nombre de membres de 18 ans et plus", dixHuitEtPlus],
+   ].map(([reference, label, value]) => (
+     <View key={reference}>
+       <Text style={styles.tText}>
+         <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>{reference} </Text>
+         {label}
+       </Text>
+       <TextInput keyboardType='numeric' style={styles.tInput} value={value} editable={false} />
+     </View>
+   ))}
+   {!isLocalHousehold && <><Text style={( taillePre.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
    <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S8Q3_1 </Text> Taille ménage préidentification *</Text>
        <TextInput 
        keyboardType='numeric'
@@ -328,7 +327,7 @@ onChangeText={(value)=>{
   setTaillePre(value)
   
 }}
-/>
+/></>}
 
 
 <View style={{paddingTop:5}}>
@@ -356,7 +355,7 @@ onChangeText={(value)=>{
 
 </View>
 
-   <Text style={( differenceTaille.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
+   {!isLocalHousehold && <><Text style={( differenceTaille.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
    <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S8Q3_3 </Text> La différence entre la taille à la collecte et la taille à la préidentification (collecte-preidentification) *</Text>
        <TextInput 
        keyboardType='numeric'
@@ -452,7 +451,7 @@ onChangeText={(value)=>{
   placeholderTextColor={'black'}
   style={styles.tInput}
   
-  />
+  /></>}
 
 
 
@@ -513,7 +512,7 @@ onChangeText={(value)=>{
 
 
   {
-  (telephoneChefCollecte!==telephoneChefPre || nomChefCollecte!==nomChefPre ||prenomChefCollecte!==prenomChefPre)?(<View>
+  !isLocalHousehold && (telephoneChefCollecte!==telephoneChefPre || nomChefCollecte!==nomChefPre ||prenomChefCollecte!==prenomChefPre)?(<View>
 
 <Text style={( explicationChef.length==0 || (explicationChef.length>0 && explicationChef.length<10))?[styles.tText,{color:'red'}]:styles.tText}>
 <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S8Q6 </Text> Explication sur la différence entre S8Q4 et S8Q5 (10 caractères minimum) *</Text>
@@ -607,6 +606,10 @@ onPress={async ()=>{
 
           exist[0].personneTravail=personneTravail
           exist[0].mineur=mineur
+          exist[0].moinsDe5=moinsDe5
+          exist[0].cinqAQuatorze=cinqAQuatorze
+          exist[0].quinzeADixSept=quinzeADixSept
+          exist[0].dixHuitEtPlus=dixHuitEtPlus
           exist[0].taillePre=taillePre
           exist[0].tailleCollecte=tailleCollecte
           exist[0].differenceTaille=differenceTaille
@@ -634,6 +637,10 @@ onPress={async ()=>{
        numeroMenage:auth?.menageCourant.code,
        personneTravail:personneTravail,
        mineur:mineur,
+       moinsDe5:moinsDe5,
+       cinqAQuatorze:cinqAQuatorze,
+       quinzeADixSept:quinzeADixSept,
+       dixHuitEtPlus:dixHuitEtPlus,
        taillePre:taillePre,
        tailleCollecte:tailleCollecte,
        differenceTaille:differenceTaille,
@@ -767,6 +774,10 @@ onPress={async ()=>{
    
              exist[0].personneTravail=personneTravail
              exist[0].mineur=mineur
+             exist[0].moinsDe5=moinsDe5
+             exist[0].cinqAQuatorze=cinqAQuatorze
+             exist[0].quinzeADixSept=quinzeADixSept
+             exist[0].dixHuitEtPlus=dixHuitEtPlus
              exist[0].taillePre=taillePre
              exist[0].tailleCollecte=tailleCollecte
              exist[0].differenceTaille=differenceTaille
@@ -794,6 +805,10 @@ onPress={async ()=>{
           numeroMenage:auth?.menageCourant.code,
           personneTravail:personneTravail,
           mineur:mineur,
+          moinsDe5:moinsDe5,
+          cinqAQuatorze:cinqAQuatorze,
+          quinzeADixSept:quinzeADixSept,
+          dixHuitEtPlus:dixHuitEtPlus,
           taillePre:taillePre,
           tailleCollecte:tailleCollecte,
           differenceTaille:differenceTaille,
@@ -827,13 +842,7 @@ onPress={async ()=>{
 
 <TouchableOpacity
 style={
-  (
-    
-   (Number(differenceTaille)>0 && explicationTaille.length<10)||
-   ((telephoneChefCollecte!==telephoneChefPre || nomChefCollecte!==nomChefPre || prenomChefCollecte!==prenomChefPre) && explicationChef.length<10)||
-   (explicationTaille.length>0 && explicationTaille.length<10)||
-   (explicationChef.length>0 && explicationChef.length<10)
-    )?{
+  historicalNextInvalidStyle?{
 backgroundColor:'#b22222',
 borderWidth:1,
 borderRadius:5,
@@ -851,15 +860,7 @@ height:50,
 paddingTop:10,
 marginBottom:10,
 }}
-disabled={
-  (
-    
-    (Number(differenceTaille)>0 && explicationTaille.length<10)||
-    ((telephoneChefCollecte!==telephoneChefPre || nomChefCollecte!==nomChefPre || prenomChefCollecte!==prenomChefPre) && explicationChef.length<10)
-     
-
-     )
-    }
+disabled={historicalNextDisabled}
 
 onPress={async ()=>{
 setChargement(true)
@@ -877,6 +878,10 @@ setChargement(true)
    
              exist[0].personneTravail=personneTravail
              exist[0].mineur=mineur
+             exist[0].moinsDe5=moinsDe5
+             exist[0].cinqAQuatorze=cinqAQuatorze
+             exist[0].quinzeADixSept=quinzeADixSept
+             exist[0].dixHuitEtPlus=dixHuitEtPlus
              exist[0].taillePre=taillePre
              exist[0].tailleCollecte=tailleCollecte
              exist[0].differenceTaille=differenceTaille
@@ -904,6 +909,10 @@ setChargement(true)
           numeroMenage:auth?.menageCourant.code,
           personneTravail:personneTravail,
           mineur:mineur,
+          moinsDe5:moinsDe5,
+          cinqAQuatorze:cinqAQuatorze,
+          quinzeADixSept:quinzeADixSept,
+          dixHuitEtPlus:dixHuitEtPlus,
           taillePre:taillePre,
           tailleCollecte:tailleCollecte,
           differenceTaille:differenceTaille,

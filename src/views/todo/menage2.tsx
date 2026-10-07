@@ -1,4 +1,5 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
+import {useFocusEffect} from '@react-navigation/native';
 import {
   ActivityIndicator,
   FlatList,
@@ -11,7 +12,7 @@ import {
 import useAuth from '../../utilities/hook/useAuth';
 import MenageItem2 from './ItemMenage2';
 import Realm from 'realm';
-import {getRealmKey2} from '../../utilities/utilities';
+import {getRealmKey2, HOUSEHOLD_LOCAL_STATUSES, HOUSEHOLD_SOURCES} from '../../utilities/utilities';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import {COLORS, FONTS, RADIUS, SHADOWS, SPACING} from '../../theme';
 
@@ -54,9 +55,22 @@ const ListMenage2 = ({navigation}) => {
     });
     let men: any = [];
     let menV: any = [];
-    if (!loadIng) {
+    try {
+      menages2 = [];
       menages = realm.objects('menage_enquete');
       menagesV = realm.objects('menage_valide');
+      const sentCodes=new Set(Array.from(menagesV).map((item:any)=>String(item.code)))
+      const currentIdZdc=String(auth?.localiteCourante?.idZdc || '')
+      const currentCodeLocalite=String(auth?.localiteCourante?.codeLocalite || '')
+      const locaux=Array.from(realm.objects<any>('menages')).filter(item=>
+        (String(item.idZdc || '')===currentIdZdc || String(item.codeLocalite || '')===currentCodeLocalite) &&
+        item.statutLocal!==HOUSEHOLD_LOCAL_STATUSES.ENVOYE &&
+        !sentCodes.has(String(item.localHouseholdId)),
+      ).map(item=>{
+        const plain=JSON.parse(JSON.stringify(item))
+        return {...plain,code:plain.localHouseholdId,source:HOUSEHOLD_SOURCES.LOCAL,
+          tailleMenage:plain.tailleMenagePreIdentifiee}
+      })
       if (menages.length > 0 && menagesV.length > 0) {
         for (let index = 0; index < menages.length; index++) {
           men.push(menages[index].code);
@@ -64,35 +78,41 @@ const ListMenage2 = ({navigation}) => {
         for (let index = 0; index < menagesV.length; index++) {
           menV.push(menagesV[index].code);
         }
-        menages2 = auth?.localiteCourante['menagePreIdentifies'].filter(
+        const preIdentifies=Array.isArray(auth?.localiteCourante?.menagePreIdentifies) ? auth.localiteCourante.menagePreIdentifies : []
+        menages2 = preIdentifies.filter(
           (el: any) => men.includes(el.code) && !menV.includes(el.code),
         );
       } else if (menages.length > 0 && menagesV.length == 0) {
         for (let index = 0; index < menages.length; index++) {
           men.push(menages[index].code);
         }
-        menages2 = auth?.localiteCourante['menagePreIdentifies'].filter(
+        const preIdentifies=Array.isArray(auth?.localiteCourante?.menagePreIdentifies) ? auth.localiteCourante.menagePreIdentifies : []
+        menages2 = preIdentifies.filter(
           (el: any) => men.includes(el.code),
         );
       }
-      setTodos(menages2);
-      setTodos2(menages2);
+      const combined=[...locaux,...menages2]
+      setTodos(combined);
+      setTodos2(combined);
+    } finally {
+      realm.close();
     }
-    realm.close();
   };
 
-  useEffect(() => {
-    getData();
-  }, [loadIng]);
+  useFocusEffect(useCallback(()=>{
+    setLoadIng(false)
+    getData()
+  },[auth?.localiteCourante]))
 
   const searchText = (e: any) => {
     let text = e.replace(/\s/g, '').toLowerCase();
     let filteredName = todos2?.filter((item: any) => {
       if (
-        item.numeroCoupon.toString().toLowerCase().match(text) ||
-        item.telRepondant.toString().toLowerCase().match(text) ||
-        item.prenomRepondant.toString().toLowerCase().match(text) ||
-        item.nomRepondant.toString().toLowerCase().match(text)
+        String(item.numeroCoupon ?? '').toLowerCase().match(text) ||
+        String(item.telRepondant ?? '').toLowerCase().match(text) ||
+        String(item.prenomRepondant ?? '').toLowerCase().match(text) ||
+        String(item.nomRepondant ?? '').toLowerCase().match(text) ||
+        String(item.localHouseholdId ?? '').toLowerCase().match(text)
       ) {
         return item;
       }

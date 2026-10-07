@@ -27,24 +27,22 @@ const TodoItem = ({todo}: TodoItemProps) => {
 
       {/* Contenu */}
       <View style={styles.content}>
-        <Text style={styles.localiteName} numberOfLines={1}>
-          {todo.libelleLocalite}
+        <Text style={styles.zdName} numberOfLines={1}>
+          {todo.nomZdc || 'ZD non renseignée'}
         </Text>
-        <View style={styles.tagsRow}>
-          <View style={styles.tag}>
-            <Text style={styles.tagText}>{todo.nomRegion}</Text>
-          </View>
-          <View style={[styles.tag, {backgroundColor: COLORS.accentLight}]}>
-            <Text style={[styles.tagText, {color: COLORS.accent}]}>
-              {todo.nomProvince}
-            </Text>
-          </View>
-          <View style={[styles.tag, {backgroundColor: COLORS.infoLight}]}>
-            <Text style={[styles.tagText, {color: COLORS.info}]}>
-              {todo.nomCommune}
-            </Text>
-          </View>
-        </View>
+        <Text style={styles.detailText}>Numéro : {todo.numeroZdc || '—'}</Text>
+        <Text style={styles.localiteName} numberOfLines={1}>
+          Localité : {todo.libelleLocalite || 'Non renseignée'}
+        </Text>
+        <Text style={styles.detailText} numberOfLines={1}>
+          Région : {todo.nomRegion || 'Non renseignée'}
+        </Text>
+        <Text style={styles.detailText} numberOfLines={1}>
+          Province : {todo.nomProvince || 'Non renseignée'}
+        </Text>
+        <Text style={styles.detailText} numberOfLines={1}>
+          Commune : {todo.nomCommune || 'Non renseignée'}
+        </Text>
       </View>
 
       {/* Chevron */}
@@ -73,23 +71,23 @@ const styles = StyleSheet.create({
     marginRight: SPACING.md,
   },
   content: {flex: 1},
+  zdName: {
+    fontFamily: FONTS.Bold,
+    fontSize: 15,
+    color: COLORS.primary,
+    marginBottom: 4,
+  },
   localiteName: {
     fontFamily: FONTS.SemiBold,
     fontSize: 15,
     color: COLORS.textPrimary,
     marginBottom: 6,
   },
-  tagsRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 4},
-  tag: {
-    backgroundColor: COLORS.primaryFaded,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  tagText: {
+  detailText: {
     fontFamily: FONTS.Regular,
-    fontSize: 11,
-    color: COLORS.primary,
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginBottom: 3,
   },
 });
 

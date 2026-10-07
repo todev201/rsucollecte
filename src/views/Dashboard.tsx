@@ -18,7 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import AXIOS_INSTANCE from '../api/Instance';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
-import {getRealmKey2} from '../utilities/utilities';
+import {getRealmKey2, replaceZoneAssignments} from '../utilities/utilities';
 import {COLORS, FONTS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY} from '../theme';
 
 const HomeView = ({navigation}) => {
@@ -65,22 +65,26 @@ const HomeView = ({navigation}) => {
     });
     let loc = enqueteur['localites'];
     let codeLocExistantes: any = [];
+    let clesZdExistantes: any = [];
     let locExistantes:any = realm.objects('localites');
     for (let index = 0; index < locExistantes.length; index++) {
       codeLocExistantes.push(locExistantes[index].codeLocalite);
+      clesZdExistantes.push(
+        locExistantes[index].idZdc || `LOCALITE-${locExistantes[index].codeLocalite}`,
+      );
     }
     var newLoc = loc.filter(function (el: any) {
-      return codeLocExistantes.includes(el.codeLocalite) == false;
+      const cleZd = el.idZdc ? String(el.idZdc) : `LOCALITE-${el.codeLocalite}`;
+      return clesZdExistantes.includes(cleZd) == false;
     });
     if (newLoc.length > 0) {
       let men: any = [];
       for (let index = 0; index < newLoc.length; index++) {
-        for (
-          let index2 = 0;
-          index2 < newLoc[index]['menagePreidentifies'].length;
-          index2++
-        ) {
-          men.push(newLoc[index]['menagePreidentifies'][index2]);
+        const menagesPreidentifies = Array.isArray(newLoc[index]['menagePreidentifies'])
+          ? newLoc[index]['menagePreidentifies']
+          : [];
+        for (let index2 = 0; index2 < menagesPreidentifies.length; index2++) {
+          men.push(menagesPreidentifies[index2]);
         }
       }
       for (let index = 0; index < men.length; index++) {
@@ -134,6 +138,10 @@ const HomeView = ({navigation}) => {
             codeCommune: newLoc[index].codeCommune,
             nomCommune: newLoc[index].nomCommune,
             libelleLocalite: newLoc[index].libelleLocalite,
+            idZdc: String(newLoc[index].idZdc ?? ''),
+            numeroZdc: String(newLoc[index].numeroZdc ?? ''),
+            nomZdc: String(newLoc[index].nomZdc ?? ''),
+            numeroZc: String(newLoc[index].numeroZc ?? ''),
             zd: newLoc[index].zd,
             milieuResidence: 'Urbain',
             qouta: 0,
@@ -157,12 +165,11 @@ const HomeView = ({navigation}) => {
       let men: any = [];
       let codeMenExistant: any = [];
       for (let index = 0; index < locOld.length; index++) {
-        for (
-          let index2 = 0;
-          index2 < locOld[index]['menagePreidentifies'].length;
-          index2++
-        ) {
-          men.push(locOld[index]['menagePreidentifies'][index2]);
+        const menagesPreidentifies = Array.isArray(locOld[index]['menagePreidentifies'])
+          ? locOld[index]['menagePreidentifies']
+          : [];
+        for (let index2 = 0; index2 < menagesPreidentifies.length; index2++) {
+          men.push(menagesPreidentifies[index2]);
         }
       }
       let menExistants: any = realm.objects('menagePreIdentifies');
@@ -303,7 +310,7 @@ const HomeView = ({navigation}) => {
       let response2 = null;
       try {
         response2 = await AXIOS_INSTANCE.post(
-          'services/ciblagegeo/api/charger-donnees-enqueteur-urbain',
+          'services/ciblagegeo/api/charger-donnees-denombrement',
           {login: formAuth.username, password: formAuth.password},
           {headers: {'Content-Type': 'application/json'}},
         );
@@ -322,13 +329,25 @@ const HomeView = ({navigation}) => {
         return;
       }
       if (response2 && response2.status === 200) {
+        const donnees = response2.data || {};
+        const zones = Array.isArray(donnees.zonesDecoupage)
+          ? donnees.zonesDecoupage
+          : [];
+        const localites = await replaceZoneAssignments(zones);
+        await Promise.all([
+          AsyncStorage.setItem('nomEnqueteur', String(donnees.nomEnqueteur ?? '')),
+          AsyncStorage.setItem('prenomEnqueteur', String(donnees.prenomEnqueteur ?? '')),
+          AsyncStorage.setItem('numeroEnqueteur', String(donnees.numeroEnqueteur ?? '')),
+          AsyncStorage.setItem('nomControleur', String(donnees.nomControleur ?? '')),
+          AsyncStorage.setItem('prenomControleur', String(donnees.prenomControleur ?? '')),
+          AsyncStorage.setItem('contactControleur', String(donnees.contactControleur ?? '')),
+        ]);
+        auth?.enqueteurCourantEdit({...donnees, localites});
         Alert.alert('Succès', 'Données chargées avec succès');
-        console.log('Données chargées :', response2.data);
         setFormAuth({username: '', password: ''});
         setLogin(false);
         setLoadIng3(false);
-        notExistInSqlLite(response2.data);
-        loadFromSql();
+        await loadEnqueteurInfo();
       } else {
         setLoadIng3(false);
         Alert.alert('Échec', 'Identifiants non valides');

@@ -11,6 +11,8 @@ import Dialog from "react-native-dialog";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getRealmKey2 } from '../utilities/utilities';
 import { useInactivity } from '../../Session';
+import {validateHouseholdMembers} from '../utilities/householdMembers';
+import {computeWaterAccess} from '../utilities/householdCalculations';
 
 
 const sexe=[{label:'Masculin',value:'1'},{label:'Feminin',value:'2'}]
@@ -19,6 +21,14 @@ const Section4 = ({navigation},{camera}:any) => {
       const resetTimer = useInactivity();
 
   const auth = useAuth();
+  const guardMembers = async () => {
+    const validation = await validateHouseholdMembers(String(auth?.menageCourant?.code ?? ''));
+    if (!validation.valid) {
+      Alert.alert('Membres incomplets', validation.errors.join('\n'), [
+        {text: 'Retour aux membres', onPress: () => navigation.replace('Liste des membres')},
+      ]);
+    }
+  };
   const [selectedItems,setSelectedItems]=useState([])
   const [defaultRepondant,setDefaultRepondant]=useState({key:'',value:''})
   const [mere, setMere] = useState(false);
@@ -74,9 +84,9 @@ const Section4 = ({navigation},{camera}:any) => {
   
   const [access1, setAccess1] = useState('');
 
-  const [access2, setAccss2] = useState('');
+  const [access2, setAccess2] = useState('');
 
-  const [checked, setChecked] = React.useState('first');
+  const [checked, setChecked] = React.useState('');
 
   const [defaultSourceEau2, setDefaultSourceEau2] = useState({key:'',value:''});
   const [defaultOrdure, setDefaultOrdure] = useState({key:'',value:''});
@@ -85,6 +95,14 @@ const Section4 = ({navigation},{camera}:any) => {
   const [defaultZoneResidence, setDefaultZoneResidence] = useState({key:'',value:''});
   const [defaultTypeLogement, setDefaultTypeLogement] = useState({key:'',value:''});
   const [defaultSourceEau, setDefaultSourceEau] = useState({key:'',value:''});
+
+  useEffect(()=>{
+    setAccess1(computeWaterAccess(principalSourceEau))
+  },[principalSourceEau])
+
+  useEffect(()=>{
+    setAccess2(computeWaterAccess(principalSourceEau2))
+  },[principalSourceEau2])
   const [defaultNatureMur, setDefaultNatureMur] = useState({key:'',value:''});
   const [defaultNatureToiture, setDefaultNatureToiture] = useState({key:'',value:''});
   const [defaultNatureSol, setDefaultNatureSol] = useState({key:'',value:''});
@@ -99,12 +117,8 @@ const Section4 = ({navigation},{camera}:any) => {
   { key: '2#Non lotie', value: 'Non lotie' }
 ]
 
-const dataAccess1=[
-  { key: '1#Oui', value: 'Oui' }
- 
-]
-const dataAccess2=[
-  
+const dataAccess=[
+  { key: '1#Oui', value: 'Oui' },
   { key: '2#Non', value: 'Non' }
 ]
 
@@ -236,6 +250,10 @@ const getData =async ()=>{
     let realm = new Realm({path: 'rsucollecte.realm',encryptionKey: new Uint8Array(key)})
   let section4:any= realm.objects("section4").filtered(`numeroMenage=='${auth?.menageCourant.code}'`)
   if (section4.length>0) {
+    setPrincipalSourceEau(section4[0].principalSourceEauSaisonSeche || '')
+    setPrincipalSourceEau2(section4[0].principalSourceEauSaisonPluvieuse || '')
+    setAccess1(section4[0].accessEauPotableSaisonSeche || '')
+    setAccess2(section4[0].accessEauPotableSaisonPluvieuse || '')
    // console.log("Section4",section4[0])
  
 
@@ -445,6 +463,7 @@ realm.close()
   },[date,defaultRepondant,lien,photo,mere,affAutre,affSol])
  
 useEffect(()=>{
+ guardMembers()
  getData()
   getAgence()
 
@@ -602,25 +621,20 @@ save={'key'}
  ):(null)}
 
 
- {agence=="ISSP"?(<View>{(principalSourceEau=="7#Robinet"|| principalSourceEau=="8#Eau en bouteille/sachet" ||principalSourceEau=="6#Fontaine publique"||principalSourceEau=="5#Forage"||principalSourceEau=="4#Puits busé ordinaire équipé d'un système de pompage" || principalSourceEau=="9#Bidon d'eau")?(
-<View style={{paddingTop:5}}>
-<Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S4Q5. </Text>Le ménage a t-il acces à l'eau potable en saison sèche ?  </Text>
-<TextInput 
-editable={false}
-placeholderTextColor={'black'}
-  style={[styles.tInput,{backgroundColor:'gray'}]}
-  value='OUI'
-  />
-</View>):(<View style={{paddingTop:5}}>
-<Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S4Q5. </Text>Le ménage a t-il acces à l'eau potable en saison sèche ? *</Text>
-<TextInput 
-editable={false}
-  placeholderTextColor={'black'}
-  style={[styles.tInput,{backgroundColor:'gray'}]}
-  value='NON'
-  />
-
-</View>)}</View>):(null)
+ {agence=="ISSP"?(<View style={{paddingTop:5}}>
+<Text style={(access1.length==0)?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S4Q5. </Text>Le ménage a t-il accès à l'eau potable en saison sèche ? *</Text>
+<SelectList
+  save={'key'}
+  inputStyles={styles.selectT}
+  boxStyles={styles.select}
+  dropdownTextStyles={styles.drop}
+  setSelected={(value)=>setAccess1(value)}
+  defaultOption={access1 ? dataAccess.find((item)=>item.key===access1) : undefined}
+  disabled={true}
+  placeholder={'Sélectionner une réponse'}
+  data={dataAccess}
+/>
+</View>):(null)
  
 }
 
@@ -644,62 +658,20 @@ editable={false}
 
 
 
-{(principalSourceEau2=="7#Robinet" || principalSourceEau2=="9#Bidon d'eau" ||principalSourceEau2=="8#Eau en bouteille/sachet"||principalSourceEau2=="6#Fontaine publique"||principalSourceEau2=="5#Forage"||principalSourceEau2=="4#Puits busé ordinaire équipé d'un système de pompage")?(
 <View style={{paddingTop:5}}>
-<Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S4Q6. </Text>Le ménage a t-il acces à l'eau potable en saison pluvieuse ? *</Text>
-<TextInput 
-
-
-editable={false}
-  
-  placeholderTextColor={'black'}
-  style={[styles.tInput,{backgroundColor:'gray'}]}
-  value='OUI'
-  
- 
-  
-  />
-{/*<SelectList
-      dropdownTextStyles={styles.drop}
-save={'key'}
-  maxHeight={340}
-
-  defaultOption={dataAccess1[0]}
-  setSelected={(value)=>{  setAccss2(value)   }}
-       boxStyles={styles.select}
-       
-           placeholder={"Le ménage a t-il acces à l'eau potable en saison pluvieuse ? *"}
-            data={dataAccess1}
-/>*/}
-
-</View>):(<View style={{paddingTop:5}}>
-<Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S4Q6. </Text>Le ménage a t-il acces à l'eau potable en saison pluvieuse ? *</Text>
-<TextInput 
-
-
- editable={false}
-  
-  placeholderTextColor={'black'}
-  style={[styles.tInput,{backgroundColor:'gray'}]}
-  value='NON'
-  
- 
-  
-  />
-{/*<SelectList
-      dropdownTextStyles={styles.drop}
-save={'key'}
-  maxHeight={340}
-
-  defaultOption={dataAccess2[0]}
-  setSelected={(value)=>{  setAccss2(value)   }}
-       boxStyles={styles.select}
-       
-           placeholder={"Le ménage a t-il acces à l'eau potable en saison pluvieuse ? *"}
-            data={dataAccess2}
-/>*/}
-
-</View>)}
+<Text style={(access2.length==0)?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S4Q6. </Text>Le ménage a t-il accès à l'eau potable en saison pluvieuse ? *</Text>
+<SelectList
+  save={'key'}
+  inputStyles={styles.selectT}
+  boxStyles={styles.select}
+  dropdownTextStyles={styles.drop}
+  setSelected={(value)=>setAccess2(value)}
+  defaultOption={access2 ? dataAccess.find((item)=>item.key===access2) : undefined}
+  disabled={true}
+  placeholder={'Sélectionner une réponse'}
+  data={dataAccess}
+/>
+</View>
 <Dialog.Container visible={zone} >
       <Dialog.Title>DEMANDE DE CONFIRMATION </Dialog.Title>
       <Dialog.Description>
@@ -1281,14 +1253,8 @@ marginRight:10
 }}
 onPress={async ()=>{
   
-  let accSeche="2#Non"
-  let accPlu="2#Non"
-  if(principalSourceEau=="7#Robinet"||principalSourceEau=="6#Fontaine publique"||principalSourceEau=="5#Forage"||principalSourceEau=="4#Puits busé ordinaire équipé d'un système de pompage"){
-    accSeche="1#Oui"
-  }
-  if(principalSourceEau2=="7#Robinet"||principalSourceEau2=="6#Fontaine publique"||principalSourceEau2=="5#Forage"||principalSourceEau2=="4#Puits busé ordinaire équipé d'un système de pompage"){
-    accPlu="1#Oui"
-  }
+  let accSeche=computeWaterAccess(principalSourceEau)
+  let accPlu=computeWaterAccess(principalSourceEau2)
 
 
 
@@ -1461,14 +1427,8 @@ marginBottom:10,}}
 
 
 onPress={async ()=>{
-  let accSeche="2#Non"
-  let accPlu="2#Non"
-  if(principalSourceEau=="7#Robinet"||principalSourceEau=="6#Fontaine publique"||principalSourceEau=="5#Forage"||principalSourceEau=="4#Puits busé ordinaire équipé d'un système de pompage"){
-    accSeche="1#Oui"
-  }
-  if(principalSourceEau2=="7#Robinet"||principalSourceEau2=="6#Fontaine publique"||principalSourceEau2=="5#Forage"||principalSourceEau2=="4#Puits busé ordinaire équipé d'un système de pompage"){
-    accPlu="1#Oui"
-  }
+  let accSeche=computeWaterAccess(principalSourceEau)
+  let accPlu=computeWaterAccess(principalSourceEau2)
 
 
 
@@ -1608,14 +1568,8 @@ disabled={
 
 onPress={async ()=>{
   setChargement(true)
-  let accSeche="2#Non"
-  let accPlu="2#Non"
-  if(principalSourceEau=="8#Eau en sachet"||principalSourceEau=="7#Robinet"||principalSourceEau=="6#Fontaine publique"||principalSourceEau=="5#Forage"||principalSourceEau=="4#Puits busé ordinaire équipé d'un système de pompage"){
-    accSeche="1#Oui"
-  }
-  if(principalSourceEau2=="8#Eau en sachet"||principalSourceEau2=="7#Robinet"||principalSourceEau2=="6#Fontaine publique"||principalSourceEau2=="5#Forage"||principalSourceEau2=="4#Puits busé ordinaire équipé d'un système de pompage"){
-    accPlu="1#Oui"
-  }
+  let accSeche=computeWaterAccess(principalSourceEau)
+  let accPlu=computeWaterAccess(principalSourceEau2)
 
 
 

@@ -25,6 +25,7 @@ import {getSecrets} from '../../utilities/secret';
 import {
   getRealmKey2,
   getRealmKeyFromSinfo,
+  replaceZoneAssignments,
   useRealm,
 } from '../../utilities/utilities';
 import {COLORS, FONTS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY} from '../../theme';
@@ -111,6 +112,10 @@ const LoginView = ({navigation}) => {
           codeCommune: loc[index].codeCommune,
           nomCommune: loc[index].nomCommune,
           libelleLocalite: loc[index].libelleLocalite,
+          idZdc: String(loc[index].idZdc ?? ''),
+          numeroZdc: String(loc[index].numeroZdc ?? ''),
+          nomZdc: String(loc[index].nomZdc ?? ''),
+          numeroZc: String(loc[index].numeroZc ?? ''),
           zd: loc[index].zd,
           milieuResidence: 'Urbain',
           qouta: 0,
@@ -277,7 +282,6 @@ const LoginView = ({navigation}) => {
   };
 
   const callServer = async () => {
-    let response2: any;
     const secrets = await getSecrets();
     setLoadIng(true);
     const response = await AXIOS_INSTANCE.post(
@@ -305,67 +309,75 @@ const LoginView = ({navigation}) => {
         token = response.data.id_token;
         AXIOS_INSTANCE.defaults.headers.common.Authorization =
           'Bearer ' + token;
-        response2 = await AXIOS_INSTANCE.post(
-          AXIOS_INSTANCE.defaults.baseURL +
-            'services/ciblagegeo/api/charger-donnees-enqueteur-urbain',
-          JSON.stringify({login: formAuth.username, password: formAuth.password}),
-        ).catch(error => {
-          setLoadIng(false);
-          if (error.response) {
-            const splitError = error.response.data.detail.split('#');
-            if (splitError[0] == 'SIG') {
-              Alert.alert('Problème de connexion', splitError[1]);
-            } else {
-              Alert.alert('Échec', 'Échec de connexion au serveur');
-            }
-          } else {
-            Alert.alert('Erreur', 'Réessayez plus tard');
-          }
-        });
       } else {
         setLoadIng(false);
       }
-      if (response2) {
-        if (response2.status == 200) {
-          await AsyncStorage.setItem('username', formAuth.username);
-          await AsyncStorage.setItem('oldPassword', formAuth.password);
-          await AsyncStorage.setItem('profil', 'enqueteur');
-          await AsyncStorage.setItem(
-            'nomEnqueteur',
-            response2.data['nomEnqueteur'],
-          );
-          await AsyncStorage.setItem(
-            'nomControleur',
-            response2.data['nomControleur'],
-          );
-          await AsyncStorage.setItem(
-            'contactControleur',
-            response2.data['contactControleur'],
-          );
-          await AsyncStorage.setItem(
-            'prenomControleur',
-            response2.data['prenomControleur'],
-          );
-          await AsyncStorage.setItem(
-            'prenomEnqueteur',
-            response2.data['prenomEnqueteur'],
-          );
-          const typePassage = response2.data['typePassage'];
-          if (typePassage == 'UN') {
-            await AsyncStorage.setItem('agence', 'ISSP');
-          } else if (typePassage == 'DEUX') {
-            await AsyncStorage.setItem('agence', 'INSD');
-          }
-          setLoadIng(false);
-          const user = {...formAuth, token: token};
-          auth?.login(user);
-          notExistInSqlLite(response2.data);
-          loadFromSql();
-        } else {
-          setLoadIng(false);
+      try {
+        const response2 = await AXIOS_INSTANCE.post(
+          'services/ciblagegeo/api/charger-donnees-denombrement',
+          {login: formAuth.username, password: formAuth.password},
+          {headers: {'Content-Type': 'application/json'}},
+        );
+        const donnees = response2.data || {};
+        const zones = Array.isArray(donnees.zonesDecoupage)
+          ? donnees.zonesDecoupage
+          : [];
+        const localites = await replaceZoneAssignments(zones);
+
+        const realmKey: any = await getRealmKey2();
+        const collectorRealm = new Realm({
+          path: 'rsucollecte.realm',
+          encryptionKey: new Uint8Array(realmKey),
+        });
+        try {
+          const existingCollector: any = collectorRealm
+            .objects('enqueteur')
+            .filtered('codeEnqueteur == $0', String(donnees.codeEnqueteur ?? formAuth.username));
+          const collector = {
+            codeEnqueteur: String(donnees.codeEnqueteur ?? formAuth.username),
+            passwordEnqueteur: formAuth.password,
+            updated: 'true',
+            nomEnqueteur: String(donnees.nomEnqueteur ?? ''),
+            prenomEnqueteur: String(donnees.prenomEnqueteur ?? ''),
+            codeControleur: String(donnees.codeControleur ?? ''),
+            nomControleur: String(donnees.nomControleur ?? ''),
+            prenomControleur: String(donnees.prenomControleur ?? ''),
+            contactControleur: String(donnees.contactControleur ?? ''),
+          };
+          collectorRealm.write(() => {
+            if (existingCollector.length > 0) {
+              Object.assign(existingCollector[0], collector);
+            } else {
+              collectorRealm.create('enqueteur', collector);
+            }
+          });
+        } finally {
+          collectorRealm.close();
         }
-      } else {
+
+        await Promise.all([
+          AsyncStorage.setItem('username', formAuth.username),
+          AsyncStorage.setItem('oldPassword', formAuth.password),
+          AsyncStorage.setItem('profil', 'enqueteur'),
+          AsyncStorage.setItem('agence', 'ISSP'),
+          AsyncStorage.setItem('nomEnqueteur', String(donnees.nomEnqueteur ?? '')),
+          AsyncStorage.setItem('prenomEnqueteur', String(donnees.prenomEnqueteur ?? '')),
+          AsyncStorage.setItem('numeroEnqueteur', String(donnees.numeroEnqueteur ?? '')),
+          AsyncStorage.setItem('nomControleur', String(donnees.nomControleur ?? '')),
+          AsyncStorage.setItem('prenomControleur', String(donnees.prenomControleur ?? '')),
+          AsyncStorage.setItem('contactControleur', String(donnees.contactControleur ?? '')),
+        ]);
+
+        auth?.enqueteurCourantEdit({...donnees, localites});
+        auth?.login({...formAuth, token});
         setLoadIng(false);
+        navigation.navigate('Règles et conditions');
+      } catch (error: any) {
+        setLoadIng(false);
+        Alert.alert(
+          'Échec',
+          error?.response?.data?.detail || 'Impossible de charger les affectations ZD.',
+        );
       }
     } else {
       setLoadIng(false);
@@ -374,22 +386,20 @@ const LoginView = ({navigation}) => {
 
   const onSubmit = async (event: any) => {
     event.preventDefault();
-    checkInSqlLite();
-    setTimeout(() => {
-      if (bol == 'false') {
-        callServer();
-      } else if (bol == 'updated') {
+    const loginState = await checkInSqlLite();
+      if (loginState == 'false') {
+        await callServer();
+      } else if (loginState == 'updated') {
         setLoadIng(true);
         const user = {...formAuth, token: 'fggfg'};
         auth?.login(user);
         navigation.navigate('Mise à jour du mot de passe');
-      } else if (bol == 'true') {
+      } else if (loginState == 'true') {
         setLoadIng(true);
         const user = {...formAuth, token: 'fggfg'};
         auth?.login(user);
         navigation.navigate('Règles et conditions');
       }
-    }, 2000);
   };
 
   const isDisabled =

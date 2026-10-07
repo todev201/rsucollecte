@@ -454,12 +454,10 @@ const estNumerique=(chaine:any)=> {
           setNumeroOrdre((Number(exist[0].numero)).toString())
           if(Number(exist[0].numero)==1){
            
-            setNom(auth?.menageCourant['nomRepondant'])
-            setPrenom(auth?.menageCourant['prenomRepondant'])
-    
-            setSurnom(auth?.menageCourant['surnomRepondant'])
-    
-            setTelephone(auth?.menageCourant['telRepondant'])
+            setNom(auth?.menageCourant['nomRepondant'] || '')
+            setPrenom(auth?.menageCourant['prenomRepondant'] || '')
+            setSurnom(auth?.menageCourant['surnomRepondant'] || '')
+            setTelephone(auth?.menageCourant['telRepondant'] || '')
           }
         }else{
           setNumeroOrdre((Number(exist[0].numero)+1).toString())
@@ -471,12 +469,10 @@ const estNumerique=(chaine:any)=> {
       }
       else{
         setNumeroOrdre('1')
-        setNom(auth?.menageCourant['nomRepondant'])
-        setPrenom(auth?.menageCourant['prenomRepondant'])
-
-        setSurnom(auth?.menageCourant['surnomRepondant'])
-
-        setTelephone(auth?.menageCourant['telRepondant'])
+        setNom(auth?.menageCourant['nomRepondant'] || '')
+        setPrenom(auth?.menageCourant['prenomRepondant'] || '')
+        setSurnom(auth?.menageCourant['surnomRepondant'] || '')
+        setTelephone(auth?.menageCourant['telRepondant'] || '')
 
         setChef(true)
 

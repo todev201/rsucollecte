@@ -115,16 +115,16 @@ const Section7 = ({navigation}) => {
   const [raisonSante, setRaisonSante] = useState<string[]>([]);
   const [defaultSante, setdefaultSante] = useState({key:'',value:''});
 
-  const [satisfactionBesionEducation, setSatisfactionBesionEducation] = useState('1#Oui');
-  const [satisfactionBesionSante, setSatisfactionBesionSante] = useState('1#Oui');
+  const [satisfactionBesionEducation, setSatisfactionBesionEducation] = useState('');
+  const [satisfactionBesionSante, setSatisfactionBesionSante] = useState('');
 
   const [premierRecoursEnfantsAutre, setPremierRecoursEnfantAutre] = useState('');
   const [premierRecoursMembreAutre, setPremierRecoursMembreAutre] = useState('');
   const [premierRecoursMembre, setPremierRecoursMembre] = useState('');
 
   const [premierRecoursEnfants, setPremierRecoursEnfant] = useState('');
-  const [mutuelleSante, setMutuelleSante] = useState('1#Oui');
-  const [assuranceMaladie, setAssuranceMaladie] = useState('1#Oui');
+  const [mutuelleSante, setMutuelleSante] = useState('');
+  const [assuranceMaladie, setAssuranceMaladie] = useState('');
   const [defaultRecours, setDefaulRecours] = useState({key:'',value:''});
   
   const [affMutuelle, setAffMutuelle] = useState(false);

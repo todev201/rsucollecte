@@ -1,5 +1,7 @@
 //import liraries
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
+import {useFocusEffect} from '@react-navigation/native';
+import Realm from 'realm';
 import useAuth from '../../utilities/hook/useAuth';
 
 import {
@@ -16,6 +18,7 @@ import TodoItem from './Item';
 import TODO_DATA from './data';
 import TodoItem2 from './Item2';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {getRealmKey2, HOUSEHOLD_LOCAL_STATUSES} from '../../utilities/utilities';
 // create a component
 
 
@@ -42,23 +45,25 @@ const ListTodo2 = () => {
 
   const filtrage=async ()=>{
     const data:any = await AsyncStorage.getItem('localitesEdition');
-   
-
-  const datav:any = await AsyncStorage.getItem('localitesValide');
-
-  if(data!==null ){
-    let datas:any=JSON.parse(data)
-    let tab=auth?.enqueteurCourant['localites'].filter(function(el:any){
-      return datas.includes(el.codeLocalite)==true
-    })
-
+    const codesEdition:string[]=data ? JSON.parse(data) : []
+    const key:any=await getRealmKey2()
+    const realm=new Realm({path:'rsucollecte.realm',encryptionKey:new Uint8Array(key)})
+    const sentCodes=new Set(Array.from(realm.objects<any>('menage_valide')).map(item=>String(item.code)))
+    const localHouseholds=Array.from(realm.objects<any>('menages')).filter(item=>
+      item.statutLocal!==HOUSEHOLD_LOCAL_STATUSES.ENVOYE && !sentCodes.has(String(item.localHouseholdId)),
+    )
+    const editableZoneIds=new Set(localHouseholds.map(item=>String(item.idZdc || '')))
+    const editableLocalityCodes=new Set([
+      ...codesEdition.map(String),
+      ...localHouseholds.map(item=>String(item.codeLocalite || '')),
+    ])
+    realm.close()
+    const localites=Array.isArray(auth?.enqueteurCourant?.localites) ? auth.enqueteurCourant.localites : []
+    const tab=localites.filter((item:any)=>
+      editableZoneIds.has(String(item.idZdc || '')) || editableLocalityCodes.has(String(item.codeLocalite || '')),
+    )
     setTodos(tab)
     setTodos2(tab)
-  }
-  else if(data==null){
-    setTodos([])
-    setTodos2([])
-  }
    
     /*if(data!==null && datav!==null){
       let datas:any=JSON.parse(data)
@@ -81,14 +86,10 @@ const ListTodo2 = () => {
    
 
   }
-  useEffect(() => {
-    if (!loadIng) {
-      filtrage()
-      //console.log("dsgdhfghfg",auth?.enqueteurCourant)
-      //setTodos(auth?.enqueteurCourant['localites']);
-
-    }
-  }, [loadIng]);
+  useFocusEffect(useCallback(()=>{
+    setLoadIng(true)
+    filtrage().finally(()=>setLoadIng(false))
+  },[auth?.enqueteurCourant]))
   useEffect(() => {
     
       console.log('')

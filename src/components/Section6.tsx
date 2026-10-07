@@ -11,6 +11,7 @@ import Dialog from "react-native-dialog";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getRealmKey2 } from '../utilities/utilities';
 import { useInactivity } from '../../Session';
+import {computeProductiveAssetsTotal} from '../utilities/householdCalculations';
 
 // create a component
 
@@ -96,6 +97,14 @@ for (let i = 0; i < section3_1Copy.length; i++) {
    const[tricyleUtilitaire,setTricycleUtilitaire]=useState('')
    const[refrigerateurCongelateur,setRefrigerateurCongelateur]=useState('')
    const[machineCoudre,setMachineCoudre]=useState('')
+
+   const productiveAssetsTotal = () => computeProductiveAssetsTotal([
+     tracteur, pulverisateur, multiculteur, charette, charue, houeAsineEtoile,
+     animauxTraie, semoir, groupeMotoPompe, pompeManuelle,
+     petitEquipementAgricole, panneauxSolaires, brouette, poussePousse,
+     camionnette, tricyleUtilitaire, refrigerateurCongelateur, machineLaver,
+     machineCoudre,
+   ]).toString()
 
    const [agence, setAgence] = useState('ISSP');
 
@@ -790,13 +799,13 @@ resetTimer()
   style={styles.tInput}
   
   />
-          <Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q1_20. </Text>Nombre de biens productifs possédés par votre ménage *</Text>
+          <Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q1_21. </Text>Nombre de biens productifs possédés par votre ménage *</Text>
 
    <TextInput 
-    value={(Number(tracteur)+Number(pulverisateur)+Number(multiculteur)+Number(charette)+Number(charue)+Number(houeAsineEtoile)+Number(animauxTraie)+Number(semoir)+Number(groupeMotoPompe)+Number(pompeManuelle)+Number(petitEquipementAgricole)+Number(panneauxSolaires)+Number(brouette)+Number(poussePousse)+Number(camionnette)+Number(tricyleUtilitaire)+Number(refrigerateurCongelateur)+Number(machineLaver)+Number(machineCoudre)).toString()}
+    value={productiveAssetsTotal()}
     editable={false}
     onChangeText={()=>{
-      setNbBienPro((Number(tracteur)+Number(pulverisateur)+Number(multiculteur)+Number(charette)+Number(charue)+Number(houeAsineEtoile)+Number(animauxTraie)+Number(semoir)+Number(groupeMotoPompe)+Number(pompeManuelle)+Number(petitEquipementAgricole)+Number(panneauxSolaires)+Number(brouette)+Number(poussePousse)+Number(camionnette)+Number(tricyleUtilitaire)+Number(refrigerateurCongelateur)+Number(machineLaver)+Number(machineCoudre)).toString())
+      setNbBienPro(productiveAssetsTotal())
     }}
   placeholder='Nombre d’animaux possédés par votre ménage' 
   
@@ -904,7 +913,7 @@ onPress={async ()=>{
       exist[0].multiculteur=multiculteur,
       exist[0].charette=charette,
       exist[0].charue=charue,
-      exist[0].bienPro=(Number(tracteur)+Number(pulverisateur)+Number(multiculteur)+Number(charette)+Number(charue)+Number(houeAsineEtoile)+Number(animauxTraie)+Number(semoir)+Number(groupeMotoPompe)+Number(pompeManuelle)+Number(petitEquipementAgricole)+Number(panneauxSolaires)+Number(brouette)+Number(poussePousse)+Number(camionnette)+Number(tricyleUtilitaire)+Number(refrigerateurCongelateur)+Number(machineLaver)+Number(machineCoudre)).toString(),
+      exist[0].bienPro=productiveAssetsTotal(),
       exist[0].houeAsineEtoile=houeAsineEtoile,
       exist[0].animauxTraie=animauxTraie,
       exist[0].semoir=semoir,
@@ -939,7 +948,7 @@ onPress={async ()=>{
          multiculteur:multiculteur,
          charette:charette,
          charue:charue,
-         bienPro:(Number(tracteur)+Number(pulverisateur)+Number(multiculteur)+Number(charette)+Number(charue)+Number(houeAsineEtoile)+Number(animauxTraie)+Number(semoir)+Number(groupeMotoPompe)+Number(pompeManuelle)+Number(petitEquipementAgricole)+Number(panneauxSolaires)+Number(brouette)+Number(poussePousse)+Number(camionnette)+Number(tricyleUtilitaire)+Number(refrigerateurCongelateur)+Number(machineLaver)+Number(machineCoudre)).toString(),
+         bienPro:productiveAssetsTotal(),
          houeAsineEtoile:houeAsineEtoile,
          animauxTraie:animauxTraie,
          semoir:semoir,
@@ -1098,7 +1107,7 @@ onPress={async ()=>{
       exist[0].multiculteur=multiculteur,
       exist[0].charette=charette,
       exist[0].charue=charue,
-      exist[0].bienPro=(Number(tracteur)+Number(pulverisateur)+Number(multiculteur)+Number(charette)+Number(charue)+Number(houeAsineEtoile)+Number(animauxTraie)+Number(semoir)+Number(groupeMotoPompe)+Number(pompeManuelle)+Number(petitEquipementAgricole)+Number(panneauxSolaires)+Number(brouette)+Number(poussePousse)+Number(camionnette)+Number(tricyleUtilitaire)+Number(refrigerateurCongelateur)+Number(machineLaver)+Number(machineCoudre)).toString(),
+      exist[0].bienPro=productiveAssetsTotal(),
       exist[0].houeAsineEtoile=houeAsineEtoile,
       exist[0].animauxTraie=animauxTraie,
       exist[0].semoir=semoir,
@@ -1133,7 +1142,7 @@ onPress={async ()=>{
          multiculteur:multiculteur,
          charette:charette,
          charue:charue,
-         bienPro:(Number(tracteur)+Number(pulverisateur)+Number(multiculteur)+Number(charette)+Number(charue)+Number(houeAsineEtoile)+Number(animauxTraie)+Number(semoir)+Number(groupeMotoPompe)+Number(pompeManuelle)+Number(petitEquipementAgricole)+Number(panneauxSolaires)+Number(brouette)+Number(poussePousse)+Number(camionnette)+Number(tricyleUtilitaire)+Number(refrigerateurCongelateur)+Number(machineLaver)+Number(machineCoudre)).toString(),
+         bienPro:productiveAssetsTotal(),
          houeAsineEtoile:houeAsineEtoile,
          animauxTraie:animauxTraie,
          semoir:semoir,
@@ -1248,7 +1257,7 @@ setChargement(true)
       exist[0].multiculteur=multiculteur,
       exist[0].charette=charette,
       exist[0].charue=charue,
-      exist[0].bienPro=(Number(tracteur)+Number(pulverisateur)+Number(multiculteur)+Number(charette)+Number(charue)+Number(houeAsineEtoile)+Number(animauxTraie)+Number(semoir)+Number(groupeMotoPompe)+Number(pompeManuelle)+Number(petitEquipementAgricole)+Number(panneauxSolaires)+Number(brouette)+Number(poussePousse)+Number(camionnette)+Number(tricyleUtilitaire)+Number(refrigerateurCongelateur)+Number(machineLaver)+Number(machineCoudre)).toString(),
+      exist[0].bienPro=productiveAssetsTotal(),
       exist[0].houeAsineEtoile=houeAsineEtoile,
       exist[0].animauxTraie=animauxTraie,
       exist[0].semoir=semoir,
@@ -1283,7 +1292,7 @@ setChargement(true)
          multiculteur:multiculteur,
          charette:charette,
          charue:charue,
-         bienPro:(Number(tracteur)+Number(pulverisateur)+Number(multiculteur)+Number(charette)+Number(charue)+Number(houeAsineEtoile)+Number(animauxTraie)+Number(semoir)+Number(groupeMotoPompe)+Number(pompeManuelle)+Number(petitEquipementAgricole)+Number(panneauxSolaires)+Number(brouette)+Number(poussePousse)+Number(camionnette)+Number(tricyleUtilitaire)+Number(refrigerateurCongelateur)+Number(machineLaver)+Number(machineCoudre)).toString(),
+         bienPro:productiveAssetsTotal(),
          houeAsineEtoile:houeAsineEtoile,
          animauxTraie:animauxTraie,
          semoir:semoir,

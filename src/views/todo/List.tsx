@@ -19,35 +19,30 @@ const ListTodo = () => {
   const [field, setField] = useState('');
 
   useEffect(() => {
-    const handlerTimeOut = setTimeout(() => {
-      setLoadIng(false);
-    }, 1000);
-    return () => clearTimeout(handlerTimeOut);
-  }, [field]);
-
-  useEffect(() => {
-    if (!loadIng) {
-      setTodos(auth?.enqueteurCourant['localites']);
-    }
-  }, [loadIng]);
+    setTodos(auth?.enqueteurCourant?.localites ?? []);
+    setLoadIng(false);
+  }, [auth?.enqueteurCourant]);
 
   const searchText = (e: any) => {
     let text = e.replace(/\s/g, '').toLowerCase();
     let trucks = todos;
     let filteredName = trucks?.filter((item: any) => {
       if (
-        item.nomProvince.toLowerCase().match(text) ||
-        item.nomRegion.toLowerCase().match(text) ||
-        item.libelleLocalite.toLowerCase().match(text) ||
-        item.nomCommune.toLowerCase().match(text)
+        String(item.nomZdc ?? '').toLowerCase().match(text) ||
+        String(item.numeroZdc ?? '').toLowerCase().match(text) ||
+        String(item.numeroZc ?? '').toLowerCase().match(text) ||
+        String(item.nomProvince ?? '').toLowerCase().match(text) ||
+        String(item.nomRegion ?? '').toLowerCase().match(text) ||
+        String(item.libelleLocalite ?? '').toLowerCase().match(text) ||
+        String(item.nomCommune ?? '').toLowerCase().match(text)
       ) {
         return item;
       }
     });
     if (!text || text === '') {
-      setTodos(auth?.enqueteurCourant['localites']);
-    } else if (!Array.isArray(filteredName) && !filteredName.length) {
-      setTodos(auth?.enqueteurCourant[0]['localites']);
+      setTodos(auth?.enqueteurCourant?.localites ?? []);
+    } else if (!Array.isArray(filteredName)) {
+      setTodos(auth?.enqueteurCourant?.localites ?? []);
     } else if (Array.isArray(filteredName)) {
       setTodos(filteredName);
     }
@@ -65,7 +60,7 @@ const ListTodo = () => {
             setField(text);
           }}
           style={styles.searchInput}
-          placeholder="Rechercher une localité…"
+          placeholder="Rechercher une ZD…"
           placeholderTextColor={COLORS.textMuted}
         />
         {field.length > 0 && (
@@ -75,7 +70,7 @@ const ListTodo = () => {
             color={COLORS.textMuted}
             onPress={() => {
               setField('');
-              setTodos(auth?.enqueteurCourant['localites']);
+              setTodos(auth?.enqueteurCourant?.localites ?? []);
             }}
           />
         )}
@@ -84,7 +79,7 @@ const ListTodo = () => {
       {/* Compteur */}
       {!loadIng && (
         <Text style={styles.counter}>
-          {todos?.length || 0} localité{(todos?.length || 0) > 1 ? 's' : ''}
+          {todos?.length || 0} ZD
         </Text>
       )}
 
@@ -97,7 +92,7 @@ const ListTodo = () => {
         <FlatList
           data={todos}
           renderItem={({item}) => <TodoItem todo={item} />}
-          keyExtractor={(_, i) => i.toString()}
+          keyExtractor={(item, i) => String(item.idZdc || `${item.codeLocalite}-${i}`)}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
         />

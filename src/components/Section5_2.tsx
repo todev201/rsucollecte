@@ -12,6 +12,7 @@ import useAuth from '../utilities/hook/useAuth';
 import Dialog from "react-native-dialog";
 import { getRealmKey2 } from '../utilities/utilities';
 import { useInactivity } from '../../Session';
+import {computeAnimalTotal} from '../utilities/householdCalculations';
 
 
 // create a component
@@ -45,6 +46,10 @@ const Section5_2 = ({navigation}) => {
   const [porcins, setPorcins] = useState('');
   const [volailles, setVolailles] = useState('');
   const [autres, setAutres] = useState('');
+
+  const animalTotal = () => computeAnimalTotal({
+    camelins, bovins, caprins, ovins, equins, asins, porcins, volailles, autres,
+  }).toString();
 
 
   const getData=async ()=>{
@@ -565,10 +570,10 @@ useEffect(()=>{
       <Text style={styles.tText}>Nombre d’animaux possédés par votre ménage *</Text>
 
    <TextInput 
-    value={(Number(camelins)+Number(bovins)+Number(caprins)+Number(asins) +Number(ovins)+Number(equins)+Number(porcins)+Number(volailles)+Number(autres)).toString()}
+  value={animalTotal()}
     editable={false}
     onChangeText={()=>{
-      setNbAnimaux((Number(camelins)+Number(bovins)+Number(asins) +Number(caprins)+Number(ovins)+Number(equins)+Number(porcins)+Number(volailles)+Number(autres)).toString())
+    setNbAnimaux(animalTotal())
     }}
   placeholder='Nombre d’animaux possédés par votre ménage' 
   
@@ -666,7 +671,7 @@ onPress={async ()=>{
     realm.write(() => {
 
       exist[0].possedeAnimaux=possedeAnimaux,
-      exist[0].nbAnimaux=(Number(camelins)+Number(bovins)+Number(caprins)+Number(ovins)+Number(equins)+Number(porcins)+Number(volailles)+Number(autres)).toString(),
+      exist[0].nbAnimaux=animalTotal(),
       exist[0].camelins=camelins,
       exist[0].bovins=bovins,
       exist[0].caprins=caprins,
@@ -693,7 +698,7 @@ onPress={async ()=>{
       realm.create('section5_2', {
         numeroMenage:auth?.menageCourant.code,
         possedeAnimaux:possedeAnimaux,
-        nbAnimaux:(Number(camelins)+Number(bovins)+Number(caprins)+Number(ovins)+Number(equins)+Number(porcins)+Number(volailles)+Number(autres)).toString(),
+        nbAnimaux:animalTotal(),
         camelins:camelins,
         bovins:bovins,
         caprins:caprins,
@@ -745,7 +750,7 @@ onPress={()=>{
     realm.write(() => {
 
       exist[0].possedeAnimaux=possedeAnimaux,
-      exist[0].nbAnimaux=(Number(camelins)+Number(bovins)+Number(caprins)+Number(ovins)+Number(equins)+Number(porcins)+Number(volailles)+Number(autres)).toString(),
+      exist[0].nbAnimaux=animalTotal(),
       exist[0].camelins=camelins,
       exist[0].bovins=bovins,
       exist[0].caprins=caprins,
@@ -769,7 +774,7 @@ onPress={()=>{
       realm.create('section5_2', {
         numeroMenage:auth?.menageCourant.code,
         possedeAnimaux:possedeAnimaux,
-        nbAnimaux:(Number(camelins)+Number(bovins)+Number(caprins)+Number(ovins)+Number(equins)+Number(porcins)+Number(volailles)+Number(autres)).toString(),
+        nbAnimaux:animalTotal(),
         camelins:camelins,
         bovins:bovins,
         caprins:caprins,
@@ -824,7 +829,7 @@ onPress={async ()=>{
     realm.write(() => {
 
       exist[0].possedeAnimaux=possedeAnimaux,
-      exist[0].nbAnimaux=(Number(camelins)+Number(bovins)+Number(caprins)+Number(ovins)+Number(equins)+Number(porcins)+Number(volailles)+Number(autres)).toString(),
+      exist[0].nbAnimaux=animalTotal(),
       exist[0].camelins=camelins,
       exist[0].bovins=bovins,
       exist[0].caprins=caprins,
@@ -851,7 +856,7 @@ onPress={async ()=>{
       realm.create('section5_2', {
         numeroMenage:auth?.menageCourant.code,
         possedeAnimaux:possedeAnimaux,
-        nbAnimaux:(Number(camelins)+Number(bovins)+Number(caprins)+Number(ovins)+Number(equins)+Number(porcins)+Number(volailles)+Number(autres)).toString(),
+        nbAnimaux:animalTotal(),
         camelins:camelins,
         bovins:bovins,
         caprins:caprins,
@@ -939,7 +944,7 @@ onPress={async ()=>{
     realm.write(() => {
 
       exist[0].possedeAnimaux=possedeAnimaux,
-      exist[0].nbAnimaux=(Number(camelins)+Number(bovins)+Number(asins)+Number(caprins)+Number(ovins)+Number(equins)+Number(porcins)+Number(volailles)+Number(autres)).toString(),
+      exist[0].nbAnimaux=animalTotal(),
       exist[0].camelins=camelins,
       exist[0].bovins=bovins,
       exist[0].caprins=caprins,
@@ -966,7 +971,7 @@ onPress={async ()=>{
       realm.create('section5_2', {
         numeroMenage:auth?.menageCourant.code,
         possedeAnimaux:possedeAnimaux,
-        nbAnimaux:(Number(camelins)+Number(asins)+Number(bovins)+Number(caprins)+Number(ovins)+Number(equins)+Number(porcins)+Number(volailles)+Number(autres)).toString(),
+        nbAnimaux:animalTotal(),
         camelins:camelins,
         bovins:bovins,
         caprins:caprins,

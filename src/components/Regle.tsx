@@ -168,7 +168,7 @@ const Regle = ({navigation}) => {
         <TouchableOpacity
           style={styles.startBtn}
           activeOpacity={0.85}
-          onPress={() => navigation.navigate('Accueil')}>
+          onPress={() => navigation.replace('Accueil')}>
           <FontAwesome
             name="play-circle"
             size={20}

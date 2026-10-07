@@ -37,17 +37,40 @@ const Section2 = ({navigation}) => {
   }
 
   useEffect(()=>{
-      //getKey()
-      setCodeControleur(auth?.enqueteurCourant.codeControleur)
-      setContactControleur(auth?.enqueteurCourant.contactControleur)
-      setNomControleur(auth?.enqueteurCourant.nomControleur)
-      setPrenomControleur(auth?.enqueteurCourant.prenomControleur)
+      const enqueteur = auth?.enqueteurCourant
 
-      setCodeEnqueteur(auth?.enqueteurCourant.codeEnqueteur.toString())
-      setNomEnqueteur(auth?.enqueteurCourant.nomEnqueteur)
-      setPrenomEnqueteur(auth?.enqueteurCourant.prenomEnqueteur)
+      setCodeControleur(enqueteur?.codeControleur || '')
+      setContactControleur(enqueteur?.contactControleur || '')
+      setNomControleur(enqueteur?.nomControleur || '')
+      setPrenomControleur(enqueteur?.prenomControleur || '')
+      setCodeEnqueteur(enqueteur?.codeEnqueteur?.toString() || '')
+      setNomEnqueteur(enqueteur?.nomEnqueteur || '')
+      setPrenomEnqueteur(enqueteur?.prenomEnqueteur || '')
+  },[auth?.enqueteurCourant])
 
-  },[])
+  const saveSection2 = () => {
+    const realm = new Realm({path: 'rsucollecte.realm'})
+    const numeroMenage = auth?.menageCourant?.code
+    const exist:any = realm.objects('section2').filtered(`numeroMenage=='${numeroMenage}'`)
+    const values = {
+      codeEnqueteur,
+      nomEnqueteur,
+      prenomEnqueteur,
+      codeControleur,
+      nomControleur,
+      prenomControleur,
+      contactControleur,
+    }
+
+    realm.write(() => {
+      if (exist.length > 0) {
+        Object.assign(exist[0], values)
+      } else {
+        realm.create('section2', {numeroMenage, ...values})
+      }
+    })
+    realm.close()
+  }
     return (
       <ScrollView>
    <View style={styles.container}>
@@ -56,7 +79,6 @@ const Section2 = ({navigation}) => {
 
 <TextInput 
   placeholder='Code enqueteur' 
-  editable={false}
   placeholderTextColor={'black'}
   style={styles.tInput}
 
@@ -71,7 +93,6 @@ const Section2 = ({navigation}) => {
   value={nomEnqueteur}
   onChangeText={(value)=>{setNomEnqueteur(value)}}
   placeholder='Nom enqueteur' 
-  editable={false}
   placeholderTextColor={'black'}
   style={styles.tInput}
   
@@ -84,7 +105,6 @@ const Section2 = ({navigation}) => {
 value={prenomEnqueteur}
 onChangeText={(value)=>{setPrenomEnqueteur(value)}}
   placeholder='Prénom enqueteur' 
-  editable={false}
   placeholderTextColor={'black'}
   style={styles.tInput}
   
@@ -97,7 +117,6 @@ onChangeText={(value)=>{setPrenomEnqueteur(value)}}
 value={codeControleur}
 onChangeText={(value)=>{setCodeControleur(value)}}
   placeholder='Code controleur' 
-  editable={false}
   placeholderTextColor={'black'}
   style={styles.tInput}
   
@@ -109,7 +128,6 @@ onChangeText={(value)=>{setCodeControleur(value)}}
  value={nomControleur}
  onChangeText={(value)=>{setNomControleur(value)}}
   placeholder='Nom controleur' 
-  editable={false}
   placeholderTextColor={'black'}
   style={styles.tInput}
   
@@ -122,7 +140,6 @@ onChangeText={(value)=>{setCodeControleur(value)}}
 value={prenomControleur}
 onChangeText={(value)=>{setPrenomControleur(value)}}
   placeholder='Prénom controleur' 
-  editable={false}
   placeholderTextColor={'black'}
   style={styles.tInput}
   
@@ -134,7 +151,6 @@ onChangeText={(value)=>{setPrenomControleur(value)}}
  value={contactControleur}
  onChangeText={(value)=>{setContactControleur(value)}}
   placeholder='Contact controleur' 
-  editable={false}
   placeholderTextColor={'black'}
   style={styles.tInput}
   
@@ -149,70 +165,7 @@ onChangeText={(value)=>{setPrenomControleur(value)}}
 <View style={{flexDirection:'row',marginTop:40,marginBottom:20,alignItems:'center',justifyContent:'center',width:'90%'}}>
 {/*<TouchableOpacity
 
-style={{
-backgroundColor:'grey',
-borderWidth:1,
-borderRadius:5,
-width:90,
-height:50,
-paddingTop:10,
-marginBottom:10,
-marginRight:6
-
-
-}}
-onPress={()=>{navigation.navigate('Sections')}}>
-  
- 
-<AntDesign style={{paddingLeft:30}} color="white" name="menufold" size={30} />
-
-</TouchableOpacity>*/}
-<TouchableOpacity
-
-style={{
-backgroundColor:'grey',
-borderWidth:1,
-borderRadius:5,
-width:90,
-height:50,
-paddingTop:10,
-marginBottom:10,
-marginRight:10
-
-}}
-onPress={()=>{navigation.navigate('Identification du ménage')}}>
-  
-
-<AntDesign style={{paddingLeft:30}} color="white" name="caretleft" size={30} />
-
-</TouchableOpacity>
-
-{/*<TouchableOpacity
-style={{
-backgroundColor:'grey',
-borderWidth:1,
-borderRadius:5,
-width:90,
-height:50,
-paddingTop:10,
-marginBottom:10,
-marginRight:10
-
-}}
-
-onPress={()=>{
-
-
-
-  let exist:any=[]
-      let realm = new Realm({path: 'rsucollecte.realm'})
-       exist=realm.objects("section2").filtered(`numeroMenage=='${auth?.menageCourant.code}'`)
-     
-      if(exist.length>0){
-        
-        
-        console.log("section2 existante",exist[0].codeEnqueteur)
-      
+  saveSection2()
         realm.write(() => {
 
           exist[0].codeEnqueteur=codeEnqueteur,
