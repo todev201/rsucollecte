@@ -14,7 +14,44 @@ import { err } from 'react-native-svg/lib/typescript/xml';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { getSecrets } from '../utilities/secret';
-import { getRealmKey2 } from '../utilities/utilities';
+import {
+  getRealmKey2,
+  HOUSEHOLD_LOCAL_STATUSES,
+} from '../utilities/utilities';
+
+const SummaryAction = ({label, icon = 'edit', onPress, primary = false}: any) => (
+  <TouchableOpacity
+    activeOpacity={0.8}
+    onPress={onPress}
+    style={[styles.summaryAction, primary && styles.summaryActionPrimary]}>
+    <AntDesign
+      name={icon}
+      size={17}
+      color={primary ? '#ffffff' : '#2457c5'}
+    />
+    <Text
+      style={[
+        styles.summaryActionText,
+        primary && styles.summaryActionTextPrimary,
+      ]}>
+      {label}
+    </Text>
+  </TouchableOpacity>
+);
+
+const SummaryFooter = ({onEdit, label, onAdd}: any) => (
+  <View style={styles.summaryFooter}>
+    {onAdd ? (
+      <SummaryAction
+        label="Ajouter un membre"
+        icon="plus"
+        onPress={onAdd}
+        primary
+      />
+    ) : null}
+    <SummaryAction label={label || 'Modifier la section'} onPress={onEdit} />
+  </View>
+);
 
 
 // create a component
@@ -498,7 +535,10 @@ const action1 = async () => {
       codeMenage: numeroMenage,
       debut: dateDebutCopy[0],
       renseignementsDeControle: section2Copy,
-      identificationDuMenage: section1Copy[0],
+      identificationDuMenage: {
+        ...(section1Copy[0] || {}),
+        taille: membres.length.toString(),
+      },
       membres: membres,
       logementEauAssainissement: section4Copy[0],
       moyensExistences: {
@@ -906,7 +946,7 @@ const[accessEauPotableSaisonSeche,setAccess1]=useState('')
 const[ordure,setOrdure]=useState('')
 */
 
-if(jsonFinal.identificationDuMenage.latitude==''){
+if(jsonFinal.identificationDuMenage?.latitude==''){
 setEdit(false)
 }
 
@@ -994,9 +1034,10 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
   }
 
   const actionNew = async () => {
+  let realm: Realm | undefined;
   try {
     const key = await getRealmKey2();
-    const realm = await Realm.open({
+    realm = await Realm.open({
       path: "rsucollecte.realm",
       encryptionKey: new Uint8Array(key),
     });
@@ -1056,7 +1097,10 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
       codeMenage: codeMenage,
       debut: dateDebutCopy[0],
       renseignementsDeControle: section2Copy,
-      identificationDuMenage: section1Copy[0],
+      identificationDuMenage: {
+        ...(section1Copy[0] || {}),
+        taille: membres.length.toString(),
+      },
       membres,
       logementEauAssainissement: section4Copy[0],
       moyensExistences: {
@@ -1071,7 +1115,7 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
       generaliteSurLeMenage: section8Copy[0],
       dateFin: dateFinCopy[0],
     };
-if(jsonFinal.identificationDuMenage.latitude==''){
+if(jsonFinal.identificationDuMenage?.latitude==''){
 setEdit(false)
 }
     // ✅ Sauvegarde dans tes states
@@ -1300,21 +1344,26 @@ setSatisfactionBesionEducation(jsonFinal.serviceSociauDeBase.satisfactionBesionE
 setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante.split('#')[1])*/
      console.log("Moyen existence====> ",jsonFinal.logementEauAssainissement)
 
-    //realm.close();
-   
     console.log("✅ Action terminée avec succès.");
-    setGetIng(true)
   } catch (err) {
     console.error("❌ Erreur dans action:", err);
+  } finally {
+    realm?.close();
+    setGetIng(true);
   }
 };
 
 
 
   
+    useFocusEffect(
+      React.useCallback(() => {
+        setGetIng(false);
+        actionNew();
+      }, [auth?.menageCourant?.code]),
+    );
+
     useEffect(() => {
-       actionNew()
-     
        getAgence()
        getTaille()
        getCredentials()
@@ -1338,8 +1387,121 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
     },[])
 
    
+    const openSection = (screen: string) => {
+      auth?.editionEdit('Oui');
+      navigation.navigate(screen);
+    };
+
+    const addMember = async () => {
+      auth?.editionEdit('Oui');
+      auth?.numeroOrdreCourantNull();
+      await AsyncStorage.setItem('wuri', '');
+      navigation.navigate('Membres du ménage (1/2)');
+    };
+
+    const finishCollection = async () => {
+      if (chargement) {
+        return;
+      }
+
+      setChargement(true);
+      let realm: Realm | undefined;
+
+      try {
+        const registeredMemberCount = Array.isArray(membres) ? membres.length : 0;
+        if (registeredMemberCount === 0) {
+          Alert.alert(
+            'Membre requis',
+            'Veuillez enregistrer au moins un membre dans le ménage.',
+          );
+          return;
+        }
+
+        if (
+          pas > 0 &&
+          formState.premierRecoursEnfants === "Pas d'enfants de 0-5 ans"
+        ) {
+          Alert.alert(
+            'Information incohérente',
+            'Le ménage possède des enfants de 0 à 5 ans. Veuillez rectifier la question S7Q5.',
+          );
+          return;
+        }
+
+        const householdCode = String(auth?.menageCourant?.code || '');
+        if (!householdCode) {
+          throw new Error('Code ménage introuvable');
+        }
+
+        const key = await getRealmKey2();
+        realm = new Realm({
+          path: 'rsucollecte.realm',
+          encryptionKey: new Uint8Array(key),
+        });
+
+        const completedHouseholds = realm
+          .objects('menage_enquete')
+          .filtered('code == $0', householdCode);
+        const householdHead = realm
+          .objects<any>('section3_1')
+          .filtered(
+            'numeroMenage == $0 AND numeroOrdre == $1',
+            householdCode,
+            '1',
+          )[0];
+
+        if (!householdHead) {
+          throw new Error('Chef de ménage introuvable');
+        }
+
+        realm.write(() => {
+          if (completedHouseholds.length === 0) {
+            realm?.create('menage_enquete', {code: householdCode});
+          }
+
+          const localHouseholdId = String(
+            auth?.menageCourant?.localHouseholdId || householdCode,
+          );
+          const localHousehold = realm?.objectForPrimaryKey<any>(
+            'menages',
+            localHouseholdId,
+          );
+          if (localHousehold) {
+            localHousehold.nomRepondant = String(householdHead.nom || '').trim();
+            localHousehold.prenomRepondant = String(
+              householdHead.prenom || '',
+            ).trim();
+            localHousehold.surnomRepondant = String(
+              householdHead.surnom || '',
+            ).trim();
+            localHousehold.telRepondant = String(
+              householdHead.telephone || '',
+            ).trim();
+            localHousehold.statutLocal = HOUSEHOLD_LOCAL_STATUSES.TERMINE;
+            localHousehold.dateDerniereModification = new Date().toISOString();
+          }
+        });
+
+        await saveLocaliteEdition(auth?.localiteCourante?.codeLocalite);
+        navigation.navigate('Accueil');
+        Alert.alert(
+          'Collecte terminée',
+          'Le ménage est disponible dans l’onglet Edition tant qu’il n’est pas envoyé.',
+        );
+      } catch (error) {
+        console.error('Impossible de terminer la collecte', error);
+        Alert.alert(
+          'Erreur',
+          "Le ménage n'a pas pu être enregistré. Veuillez réessayer.",
+        );
+      } finally {
+        realm?.close();
+        setChargement(false);
+      }
+    };
+
     return (
-        <ScrollView>
+        <ScrollView style={styles.screen} contentContainerStyle={styles.screenContent}>
             {!getIng ?(<View style={{flexDirection:"row",justifyContent:'center',alignItems:'center',alignContent:'center',marginTop:300}}>
                 <Text style={{color:'black',textAlign:'center',fontSize:20}}>Chargement...</Text>
                 <ActivityIndicator size={70} color='red' />
@@ -1367,26 +1529,10 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
 
 
           </View>
-          <View style={{flexDirection:'row', alignItems:'flex-end',justifyContent:'flex-end'}}>
-              <TouchableOpacity onPress={()=>{
-             auth?.editionEdit("Oui")
-              navigation.navigate("Date et heure de début d'enrégistrement")
-             
-          }}>
-              <View style={{paddingBottom:5,backgroundColor:'#f5fffa',paddingRight:10}}>
-              <AntDesign   color="black" name="edit" size={40} />
-
-              </View>
-
-          </TouchableOpacity>
-
-              <TouchableOpacity onPress={()=>{
-                action()
-              }}>
-                  <AntDesign style={{paddingLeft:30}} color="black" name="retweet" size={40} />
-
-              </TouchableOpacity>
-              </View>
+          <SummaryFooter
+            label="Modifier le début et le répondant"
+            onEdit={() => openSection("Date et heure de début d'enrégistrement")}
+          />
           <View style={styles.container}>
             <Text style={styles.tText}>Identification du ménage</Text>
           </View>
@@ -1435,26 +1581,10 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
 
 
               }
-              <View style={{flexDirection:'row', alignItems:'flex-end',justifyContent:'flex-end'}}>
-              <TouchableOpacity onPress={()=>{
-             auth?.editionEdit("Oui")
-              navigation.navigate("Identification du ménage")
-             
-          }}>
-              <View style={{paddingBottom:5,backgroundColor:'#f5fffa',paddingRight:10}}>
-              <AntDesign   color="black" name="edit" size={40} />
-
-              </View>
-
-          </TouchableOpacity>
-
-              <TouchableOpacity onPress={()=>{
-                action()
-              }}>
-                  <AntDesign style={{paddingLeft:30}} color="black" name="retweet" size={40} />
-
-              </TouchableOpacity>
-              </View>
+              <SummaryFooter
+                label="Modifier l'identification"
+                onEdit={() => openSection("Identification du ménage")}
+              />
 
          
 
@@ -1463,26 +1593,6 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
               <Text style={styles.tText}>Caractéristiques des membres du ménage</Text>
               </View>
               <View >
-             <View style={{alignItems:'flex-end',flexDirection:'row',justifyContent:'flex-end'}}>
-             <TouchableOpacity onPress={()=>{
-                 auth?.editionEdit("Oui")
-              navigation.navigate("Liste des membres")
-             
-          }}>
-              <View style={{alignItems:'flex-end',paddingBottom:5,backgroundColor:'#f5fffa',paddingRight:10}}>
-              <AntDesign   color="black" name="plus" size={30} />
-
-              </View>
-
-          </TouchableOpacity>
-          <TouchableOpacity onPress={()=>{
-                action()
-              }}>
-                  <AntDesign style={{paddingLeft:30}} color="black" name="retweet" size={40} />
-
-              </TouchableOpacity>
-             </View>
-                 
               <FlatList  
               scrollEnabled={false} 
                     data={membres}  
@@ -1508,9 +1618,12 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
                     
                        }  
                
-                />  
-   
-   
+                />
+              <SummaryFooter
+                label="Modifier les membres"
+                onEdit={() => openSection("Liste des membres")}
+                onAdd={addMember}
+              />
           </View>
        
 
@@ -1554,25 +1667,10 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
           <Text style={styles.label2}> Access à l'eau potable en saison pluvieuse  <Text style={styles.data}>{formState.access2}</Text></Text>
           </View>
 
-          <View style={{flexDirection:'row',justifyContent:'flex-end'}}>
-          <TouchableOpacity onPress={()=>{
-             auth?.editionEdit("Oui")
-               navigation.navigate("Logement,eau et assainissement")
-              //Alert.alert("Implementation en cours")
-          }}>
-              <View style={{alignItems:'flex-end',paddingBottom:5,backgroundColor:'#f5fffa',paddingRight:10}}>
-              <AntDesign   color="black" name="edit" size={40} />
-
-              </View>
-
-          </TouchableOpacity>
-          <TouchableOpacity onPress={()=>{
-                action()
-              }}>
-                  <AntDesign style={{paddingLeft:30}} color="black" name="retweet" size={40} />
-
-              </TouchableOpacity>
-              </View>
+          <SummaryFooter
+            label="Modifier le logement"
+            onEdit={() => openSection("Logement,eau et assainissement")}
+          />
 
           <View style={styles.container}>
             <Text style={styles.tText}>Moyens d'existence</Text>
@@ -1637,25 +1735,10 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
        </View>
           ):(null)}
 
-<View style={{flexDirection:'row',justifyContent:'flex-end'}}>
-          <TouchableOpacity onPress={()=>{
-             auth?.editionEdit("Oui")
-            navigation.navigate("Moyen d'existence (1/2)")
-     //Alert.alert("Implementation en cours")         
- }}>
-              <View style={{alignItems:'flex-end',paddingBottom:5,backgroundColor:'#f5fffa',paddingRight:10}}>
-              <AntDesign   color="black" name="edit" size={40} />
-
-              </View>
-
-          </TouchableOpacity>
-          <TouchableOpacity onPress={()=>{
-                action()
-              }}>
-                  <AntDesign style={{paddingLeft:30}} color="black" name="retweet" size={40} />
-
-              </TouchableOpacity>
-              </View>
+          <SummaryFooter
+            label="Modifier les moyens d'existence"
+            onEdit={() => openSection("Moyen d'existence (1/2)")}
+          />
           <View style={styles.container}>
             <Text style={styles.tText}>Possession de biens par le ménage</Text>
           </View>
@@ -1722,27 +1805,10 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
 
        </View>
 
-<View style={{flexDirection:'row',justifyContent:'flex-end'}}>
-          <TouchableOpacity onPress={()=>{
-             auth?.editionEdit("Oui")
-            navigation.navigate("Possession de bien par le ménage (1/2)")
-             //Alert.alert("Implementation en cours")         
-  }}>
-              <View style={{alignItems:'flex-end',paddingBottom:5,backgroundColor:'#f5fffa',paddingRight:10}}>
-              <AntDesign   color="black" name="edit" size={40} />
-
-              </View>
-
-          </TouchableOpacity>
-
-
-          <TouchableOpacity onPress={()=>{
-                action()
-              }}>
-                  <AntDesign style={{paddingLeft:30}} color="black" name="retweet" size={40} />
-
-              </TouchableOpacity>
-          </View>
+          <SummaryFooter
+            label="Modifier les biens productifs"
+            onEdit={() => openSection("Possession de bien par le ménage (1/2)")}
+          />
 
 
 
@@ -1788,26 +1854,10 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
 
           </View>
 
-          <View style={{flexDirection:'row',justifyContent:'flex-end'}}>
-          <TouchableOpacity onPress={()=>{
-             auth?.editionEdit("Oui")
-              navigation.navigate("Possession de bien par le ménage (2/2)")
-              //Alert.alert("Implementation en cours")          
-              }}>
-              <View style={{alignItems:'flex-end',paddingBottom:5,backgroundColor:'#f5fffa',paddingRight:10}}>
-              <AntDesign   color="black" name="edit" size={40} />
-
-              </View>
-
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={()=>{
-                action()
-              }}>
-                  <AntDesign style={{paddingLeft:30}} color="black" name="retweet" size={40} />
-
-              </TouchableOpacity>
-              </View>
+          <SummaryFooter
+            label="Modifier les biens non productifs"
+            onEdit={() => openSection("Possession de bien par le ménage (2/2)")}
+          />
           <View style={styles.container}>
             <Text style={styles.tText}>Accès aux services sociaux de base</Text>
           </View>
@@ -1847,27 +1897,10 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
            <Text style={styles.label}>Quelles sont les raisons?:   <Text style={styles.data}>{formState.raisonsSante}</Text></Text>
 
        </View>)}
-<View style={{flexDirection:'row',justifyContent:'flex-end'}}>
-
-          <TouchableOpacity onPress={()=>{
-             auth?.editionEdit("Oui")
-              navigation.navigate("Accès aux services sociaux de base")
-
-             //Alert.alert("Implementation en cours")          
-             }}>
-              <View style={{alignItems:'flex-end',paddingBottom:5,backgroundColor:'#f5fffa',paddingRight:10}}>
-              <AntDesign   color="black" name="edit" size={40} />
-
-              </View>
-
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={()=>{
-                action()
-              }}>
-                  <AntDesign style={{paddingLeft:30}} color="black" name="retweet" size={40} />
-
-              </TouchableOpacity></View>
+          <SummaryFooter
+            label="Modifier les services sociaux"
+            onEdit={() => openSection("Accès aux services sociaux de base")}
+          />
 
           {chargement ?(<ActivityIndicator color={'red'} size={50} />):(null)}  
 
@@ -1885,16 +1918,10 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
           </View>
 
           
-          <TouchableOpacity onPress={()=>{
-              navigation.navigate("Date et heure de fin d'enrégistrement")
-            //Alert.alert("Implementation en cours")         
-             }}>
-              <View style={{alignItems:'flex-end',paddingBottom:5,backgroundColor:'#f5fffa',paddingRight:10}}>
-              <AntDesign   color="black" name="edit" size={30} />
-
-              </View>
-
-          </TouchableOpacity>
+          <SummaryFooter
+            label="Modifier la date de fin"
+            onEdit={() => openSection("Date et heure de fin d'enrégistrement")}
+          />
           <View style={styles.container}>
 
          <Text style={styles.tText}>Généralités sur le ménage </Text>
@@ -1956,103 +1983,16 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
      
 
 
-          <View style={{flexDirection:'row', alignItems:'flex-end',justifyContent:'flex-end'}}>
-              <TouchableOpacity onPress={()=>{
-             auth?.editionEdit("Oui")
-              navigation.navigate("Généralités sur le ménage")
-             
-          }}>
-              <View style={{paddingBottom:5,backgroundColor:'#f5fffa',paddingRight:10}}>
-              <AntDesign   color="black" name="edit" size={40} />
-
-              </View>
-
-          </TouchableOpacity>
-
-              <TouchableOpacity onPress={()=>{
-                action()
-              }}>
-                  <AntDesign style={{paddingLeft:30}} color="black" name="retweet" size={40} />
-
-              </TouchableOpacity>
-              </View>
+          <SummaryFooter
+            label="Modifier les généralités"
+            onEdit={() => openSection("Généralités sur le ménage")}
+          />
              
           <View style={{justifyContent:'center',alignItems:'center',flexDirection:'row'}}>
     
           <TouchableOpacity 
 
-          onPress={async ()=>{
-            //console.log("Localite courante ", auth?.localiteCourante.codeLocalite)
-           setChargement(true)
-            if(Number(formState.taille)==0){
-               // setChargement(false)
-                Alert.alert("Veuillez ajouter au moins un membre dans le ménage")
-            
-            }else if(pas>0 && formState.premierRecoursEnfants=="Pas d'enfants de 0-5 ans"){
-                Alert.alert("Le ménage possède des enfants de 0-5 ans, veuillez rectifier la question S7Q5")
-               // setChargement(false)
-            }
-            else{        
-                saveLocaliteEdition(auth?.localiteCourante.codeLocalite)
-                 const key = await getRealmKey2();
-
-
-                let realm = new Realm({path: 'rsucollecte.realm', encryptionKey: new Uint8Array(key)})
-
-                let meq:any=[]
-                meq= realm.objects("menage_enquete").filtered(`code=='${auth?.menageCourant.code}'`)
-
-              if(meq.length==0){
-                realm.write(()=>{
-                    realm.create('menage_enquete', {
-                        code:auth?.menageCourant.code
-                
-                     
-                    })
-                    ; 
-                  })
-    
-               
-    
-                  realm.close()
-              }
-
-
-           
-        
-               
-                  //const path = RNFS.DownloadDirectoryPath + '/'+auth?.menageCourant.code+'.json';
-    
-                /*  RNFS.writeFile(path, JSON.stringify(dataMenage), 'utf8')
-                  .then(() => console.log('Fichier JSON stocké avec succès !'))
-                  .catch(error => console.log('Erreur lors de l\'écriture du fichier JSON : ', error));
-              */
-                  //auth?.menageEnqueteEdit(auth?.menageCourant.code)
-    
-                 // const jsonString = JSON.stringify(dataMenage);
-                 // let x=JSON.parse(jsonString)
-                 // x.explication=explication
-                //  x.observation=observation
-                 // x.codeLocalite=auth?.localiteCourante.codeLocalite
-                //  x.tailleMenagePi=taillePre
-                //  let x2=JSON.stringify(x)
-                 /* console.log("X2=====> ",x2)
-                  const secretKey = '2885351CoLlecteRsU12@2@23';
-                  const encryptedJsonString = CryptoJS.AES.encrypt(x2, secretKey).toString();
-                
-                  const path = RNFS.DownloadDirectoryPath + '/'+auth?.menageCourant.code+'RSU.json';
-              
-                  RNFS.writeFile(path,encryptedJsonString, 'utf8')
-                  .then(() => console.log('Fichier JSON stocké avec succès !'))
-                  .catch(error => console.log('Erreur lors de l\'écriture du fichier JSON : ', error));
-               */
-                  Alert.alert("Collecte terminée")
-                 // setChargement(false)
-                  navigation.navigate('Accueil')
-
-            }
-           
-          }}
+          onPress={finishCollection}
 style={{backgroundColor:'#4169e1',
 borderRadius:5,
 width:'50%',height:50,
@@ -2342,19 +2282,29 @@ disabled={((formState.taille!==taillePre ) && formState.explication?.length<6)||
 // define your styles
 const styles = StyleSheet.create({
 
+    screen: {
+        flex: 1,
+        backgroundColor: '#f2f5fb',
+    },
+    screenContent: {
+        paddingBottom: 28,
+    },
+
     container: {
         justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: '#4169e1',
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        marginTop: 10,
+        backgroundColor: '#1744a5',
+        paddingVertical: 16,
+        paddingHorizontal: 18,
+        marginTop: 16,
+        marginHorizontal: 12,
+        borderTopLeftRadius: 16,
+        borderTopRightRadius: 16,
     },
     tText: {
         color: 'white',
-        textAlign: 'center',
+        textAlign: 'left',
         fontFamily: fonts.SemiBold,
-        fontSize: 16,
+        fontSize: 18,
     },
     tText2: {
         color: 'white',
@@ -2365,38 +2315,79 @@ const styles = StyleSheet.create({
     },
 
     container2: {
-        backgroundColor: '#f5fffa',
-        paddingHorizontal: 12,
-        paddingVertical: 2,
+        backgroundColor: '#ffffff',
+        paddingHorizontal: 18,
+        paddingVertical: 4,
+        marginHorizontal: 12,
         borderBottomWidth: StyleSheet.hairlineWidth,
         borderBottomColor: '#dce3f0',
     },
     container2_1: {
-        backgroundColor: '#f5fffa',
-        paddingHorizontal: 12,
-        paddingVertical: 2,
+        backgroundColor: '#ffffff',
+        paddingHorizontal: 18,
+        paddingVertical: 4,
+        marginHorizontal: 12,
     },
 
     label: {
-        color: '#333333',
+        color: '#64748b',
         fontFamily: fonts.SemiBold,
-        fontSize: 14,
-        paddingVertical: 8,
-        lineHeight: 20,
+        fontSize: 15,
+        paddingVertical: 10,
+        lineHeight: 22,
     },
     label2: {
-        color: '#333333',
+        color: '#64748b',
         fontFamily: fonts.SemiBold,
-        fontSize: 14,
-        paddingVertical: 8,
-        paddingHorizontal: 4,
-        lineHeight: 20,
+        fontSize: 15,
+        paddingVertical: 10,
+        paddingHorizontal: 18,
+        lineHeight: 22,
     },
 
     data: {
-        color: '#4169e1',
+        color: '#2457c5',
+        fontFamily: fonts.SemiBold,
+        fontSize: 16,
+    },
+    summaryFooter: {
+        backgroundColor: '#ffffff',
+        marginHorizontal: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
+        borderBottomLeftRadius: 16,
+        borderBottomRightRadius: 16,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+        shadowColor: '#0f172a',
+        shadowOffset: {width: 0, height: 3},
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        elevation: 2,
+    },
+    summaryAction: {
+        minHeight: 40,
+        paddingHorizontal: 14,
+        borderRadius: 22,
+        backgroundColor: '#edf3ff',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: 8,
+        marginTop: 4,
+    },
+    summaryActionPrimary: {
+        backgroundColor: '#2457c5',
+    },
+    summaryActionText: {
+        color: '#2457c5',
         fontFamily: fonts.SemiBold,
         fontSize: 14,
+    },
+    summaryActionTextPrimary: {
+        color: '#ffffff',
     },
 
     head: {

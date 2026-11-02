@@ -100,8 +100,8 @@ android {
         applicationId "com.rsucollecte"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "2.1"
+        versionCode 17
+        versionName "3.6"
         missingDimensionStrategy 'react-native-camera', 'general'
     }
 
@@ -134,7 +134,9 @@ android {
     }
     buildTypes {
         debug {
-            signingConfig signingConfigs.debug
+            // Keep the same signature as the field application so that a debug
+            // build can update it without deleting the locally collected data.
+            signingConfig signingConfigs.release
         }
         release {
             // Caution! In production, you need to generate your own keystore file.
