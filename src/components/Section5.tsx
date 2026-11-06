@@ -7,6 +7,8 @@ import { Input } from 'react-native-elements';
 import { SelectList } from 'react-native-dropdown-select-list';
 import { RadioButton } from 'react-native-paper';// create a component
 import { fonts } from '../fonts';
+import {QUESTIONNAIRE_STYLES} from '../theme/questionnaire';
+import SectionIntro from './ui/SectionIntro';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import useAuth from '../utilities/hook/useAuth';
 import CheckOption from './ui/CheckOption';
@@ -162,6 +164,7 @@ const getData =async ()=>{
       <ScrollView>
 
 <View style={styles.container}>
+  <SectionIntro title="Moyens d'existence" subtitle="Terres, repas, aides reçues et activités du ménage." icon="linechart" eyebrow="Section 5 · 1/2" />
 
 <Text style={( superficieTerrePossedee.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
   <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S5Q1. </Text>Quelle est la superficie totale (ha)
@@ -889,11 +892,14 @@ onPress={async ()=>{
 // define your styles
 const styles = StyleSheet.create({
     container: {
+      ...QUESTIONNAIRE_STYLES.screen,
     flex: 1,
     padding: 16,
     backgroundColor: '#F4F6FB',
+    ...QUESTIONNAIRE_STYLES.screen,
   },
     select:{
+      ...QUESTIONNAIRE_STYLES.field,
     borderWidth:1.5,
     borderRadius:10,
     borderColor:'#DDE3F0',
@@ -906,6 +912,7 @@ const styles = StyleSheet.create({
     shadowOffset:{width:0,height:2},
     shadowOpacity:1,
     shadowRadius:4,
+    ...QUESTIONNAIRE_STYLES.field,
   },
     checkbox: {
       alignSelf: 'center',backgroundColor:'black'
@@ -929,6 +936,7 @@ const styles = StyleSheet.create({
       marginBottom:12,
     backgroundColor:'white',color:'black'},
     tInput:{ 
+      ...QUESTIONNAIRE_STYLES.input,
     width:'90%',
     height:52,
     marginTop:4,
@@ -946,8 +954,10 @@ const styles = StyleSheet.create({
     shadowOffset:{width:0,height:2},
     shadowOpacity:1,
     shadowRadius:4,
+    ...QUESTIONNAIRE_STYLES.input,
   },
     tText:{
+      ...QUESTIONNAIRE_STYLES.question,
     color:'#0F172A',
     textAlign:'left',
     fontFamily:fonts.SemiBold,
@@ -955,6 +965,7 @@ const styles = StyleSheet.create({
     marginBottom:6,
     marginTop:10,
     lineHeight:20,
+    ...QUESTIONNAIRE_STYLES.question,
   },
 });
 

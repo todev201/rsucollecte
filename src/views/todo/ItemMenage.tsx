@@ -10,9 +10,9 @@ import useAuth from '../../utilities/hook/useAuth';
 import {getRealmKey2, HOUSEHOLD_LOCAL_STATUSES, HOUSEHOLD_SOURCES} from '../../utilities/utilities';
 import {COLORS, FONTS, RADIUS, SHADOWS, SPACING} from '../../theme';
 
-type TodoItemProps = PropsWithChildren<{todo: any}>;
+type TodoItemProps = PropsWithChildren<{todo: any; onAssignConcession?: (household:any)=>void}>;
 
-const MenageItem = ({todo}: TodoItemProps) => {
+const MenageItem = ({todo,onAssignConcession}: TodoItemProps) => {
   const auth = useAuth();
   const navigation = useNavigation<any>();
   const [confirm, setConfirm] = useState(false);
@@ -80,6 +80,9 @@ const MenageItem = ({todo}: TodoItemProps) => {
       {isLocal ? <>
         <Text style={styles.infoText}>ID local · {identifiantCourt}</Text>
         <Text style={styles.infoText}>Créé le {dateCreation}</Text>
+        {!todo.localConcessionId && <TouchableOpacity style={styles.assignButton} onPress={(event:any)=>{event.stopPropagation?.();onAssignConcession?.(todo)}}>
+          <Text style={styles.assignButtonText}>Associer à une concession</Text>
+        </TouchableOpacity>}
       </> : <>
         <View style={styles.infoRow}><AntDesign name="phone" size={12} color={COLORS.primary} /><Text style={styles.infoText}>{todo.telRepondant || 'Téléphone non renseigné'}</Text></View>
         <View style={styles.infoRow}><FontAwesome name="home" size={12} color={COLORS.textMuted} /><Text style={styles.infoText}>Concession {todo.numeroConcession || 'non renseignée'}{todo.numeroMenage ? ` · Ménage ${todo.numeroMenage}` : ''}</Text></View>
@@ -124,5 +127,7 @@ const styles = StyleSheet.create({
   badgeWarning: {backgroundColor: COLORS.warningLight, borderRadius: RADIUS.full, paddingHorizontal: 8, paddingVertical: 3}, badgeNew: {backgroundColor: COLORS.accentLight, borderRadius: RADIUS.full, paddingHorizontal: 8, paddingVertical: 3},
   badgeLocal: {backgroundColor: COLORS.accentLight, borderRadius: RADIUS.full, paddingHorizontal: 8, paddingVertical: 3}, badgeText: {fontFamily: FONTS.Medium, fontSize: 11, color: COLORS.warning},
   badgeNewText: {fontFamily: FONTS.Medium, fontSize: 11, color: COLORS.accent}, badgeLocalText: {fontFamily: FONTS.Medium, fontSize: 10, color: COLORS.accent}, chevron: {marginTop: 8}, dialogName: {color: COLORS.primary, fontFamily: FONTS.Bold},
+  assignButton: {alignSelf:'flex-start',marginTop:6,backgroundColor:COLORS.primaryFaded,borderRadius:RADIUS.sm,paddingHorizontal:8,paddingVertical:6},
+  assignButtonText: {fontFamily:FONTS.SemiBold,fontSize:11,color:COLORS.primary},
 });
 export default MenageItem;

@@ -12,15 +12,25 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Geolocation from '@react-native-community/geolocation';
 import { err } from 'react-native-svg/lib/typescript/xml';
 import { useFocusEffect } from '@react-navigation/native';
+import Realm from 'realm';
 
 import { getSecrets } from '../utilities/secret';
 import {
   getRealmKey2,
   HOUSEHOLD_LOCAL_STATUSES,
+  HOUSEHOLD_SOURCES,
 } from '../utilities/utilities';
+import {
+  buildSystematicCollectionPayloadFromRealm,
+  SystematicPayloadBuildError,
+  validateSystematicCollectionPayload,
+} from '../utilities/systematicCollectionPayload';
+import {SummaryCard, SummaryGroup, SummaryRow} from './ui/SummaryCard';
 
 const SummaryAction = ({label, icon = 'edit', onPress, primary = false}: any) => (
   <TouchableOpacity
+    accessibilityRole="button"
+    accessibilityLabel={label}
     activeOpacity={0.8}
     onPress={onPress}
     style={[styles.summaryAction, primary && styles.summaryActionPrimary]}>
@@ -1399,6 +1409,95 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
       navigation.navigate('Membres du ménage (1/2)');
     };
 
+    const inspectSystematicPayload = async (ids?: {
+      localHouseholdId?: string;
+      localConcessionId?: string;
+    }) => {
+      if (!__DEV__) return;
+      let realm: Realm | undefined;
+      try {
+        const currentHousehold = auth?.menageCourant;
+        const isLocalHousehold = currentHousehold?.source === HOUSEHOLD_SOURCES.LOCAL;
+        const localHouseholdId = ids?.localHouseholdId ||
+          (isLocalHousehold ? String(currentHousehold?.localHouseholdId || currentHousehold?.code || '') : '');
+        const localConcessionId = ids?.localConcessionId ||
+          String(currentHousehold?.localConcessionId || '');
+        if (!localHouseholdId && !localConcessionId) {
+          throw new SystematicPayloadBuildError(
+            'Aucun localHouseholdId ou localConcessionId réel n’est disponible.',
+          );
+        }
+
+        const key = await getRealmKey2();
+        realm = await Realm.open({
+          path: 'rsucollecte.realm',
+          encryptionKey: new Uint8Array(key),
+        });
+        const payload: any = buildSystematicCollectionPayloadFromRealm(realm, {
+          localHouseholdId: localHouseholdId || undefined,
+          localConcessionId: localConcessionId || undefined,
+        });
+        const validation = validateSystematicCollectionPayload(payload);
+        const scenario = payload.finAnticipee?.motif || 'COLLECTE_NORMALE';
+        const summary = {
+          scenario,
+          localHouseholdId: payload.menage?.localHouseholdId || null,
+          localConcessionId: payload.concession?.localConcessionId || null,
+          versionContrat: payload.versionContrat,
+          valid: validation.valid,
+          errorsLength: validation.errors.length,
+          errors: validation.valid ? [] : validation.errors,
+          membres: payload.membres?.length || 0,
+          sectionsPresentes: payload.sections !== null,
+          calculsPresents: payload.calculs !== null,
+        };
+
+        const inspectionPayload = JSON.parse(JSON.stringify(payload));
+        if (inspectionPayload.controle?.qrcode) inspectionPayload.controle.qrcode = '[MASQUÉ]';
+        if (inspectionPayload.controle?.repondant?.nomPrenom) {
+          inspectionPayload.controle.repondant.nomPrenom = '[MASQUÉ]';
+        }
+        if (inspectionPayload.sections?.generalitesMenage?.observation) {
+          inspectionPayload.sections.generalitesMenage.observation = '[MASQUÉE]';
+        }
+        inspectionPayload.membres?.forEach((member: any) => {
+          const identity = member.identificationDemographie;
+          if (identity) {
+            ['nom', 'prenom', 'surnom', 'telephone', 'telephoneRessource'].forEach(field => {
+              if (identity[field]) identity[field] = '[MASQUÉ]';
+            });
+          }
+          const documents = member.identifiantsDocuments;
+          if (documents?.referenceDocIdentite) documents.referenceDocIdentite = '[MASQUÉE]';
+          if (member.photo) member.photo = '[PHOTO MASQUÉE]';
+        });
+
+        console.info('[SYSTEMATIQUE V1] Résumé inspection', summary);
+        console.info('[SYSTEMATIQUE V1] Payload anonymisé', JSON.stringify(inspectionPayload, null, 2));
+        if (!validation.valid) console.error('[SYSTEMATIQUE V1] Validation échouée', validation.errors);
+        Alert.alert(
+          validation.valid ? 'Payload systématique valide' : 'Payload systématique invalide',
+          `${scenario}\nVersion : ${payload.versionContrat}\nErreurs : ${validation.errors.length}\nConsultez la console de développement pour le JSON anonymisé.`,
+        );
+      } catch (error: any) {
+        const buildErrors = error instanceof SystematicPayloadBuildError
+          ? error.errors
+          : [String(error?.message || error)];
+        console.error('[SYSTEMATIQUE V1] Construction impossible', buildErrors);
+        Alert.alert('SystematicPayloadBuildError', buildErrors.join('\n'));
+      } finally {
+        realm?.close();
+      }
+    };
+
+    useEffect(() => {
+      if (!__DEV__) return;
+      (globalThis as any).__inspectSystematicCollectionPayload = inspectSystematicPayload;
+      return () => {
+        delete (globalThis as any).__inspectSystematicCollectionPayload;
+      };
+    }, [auth?.menageCourant?.localHouseholdId, auth?.menageCourant?.localConcessionId]);
+
     const finishCollection = async () => {
       if (chargement) {
         return;
@@ -1627,50 +1726,37 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
           </View>
        
 
-          <View style={styles.container}>
-          <Text style={styles.tText}>Logement, eau et assainissement</Text></View>
-         
-         
-          {agence=="ISSP"?(<View><View style={styles.container2_1}>
-          <Text style={styles.label}>Nature mur   :   <Text style={styles.data}>{formState.natureMurBatimentPrincipal}</Text></Text>
-              <Text style={styles.label}>Nature sol  :   <Text style={styles.data}>{formState.natureSol}</Text></Text>
-          </View>
-
-          <View style={{backgroundColor:'#f5fffa'}}>
-          <Text style={styles.label}>Nature toiture  :   <Text style={styles.data}>{formState.natureToitureBatimentPrincipal}</Text></Text>
-
-          <Text style={styles.label2}>Nombre de pièces du logement   :   <Text style={styles.data}>{formState.nbPieceLogement}</Text></Text>
-              <Text style={styles.label2}>Principal mode d'eclairage :   <Text style={styles.data}>{formState.principalModeEclairage}</Text></Text>
-              <Text style={styles.label2}>Moyen utilisé par le ménage pour se debarasser de ses ordures :   <Text style={styles.data}>{formState.ordure}</Text></Text>
-
-          </View>
-</View>):(null)} 
-
-          <View style={{backgroundColor:'#f5fffa'}}>
-         {agence=="ISSP" ?(<View><Text style={styles.label2}>Principale source d'energie pour la cuisine   :   <Text style={styles.data}>{formState.sourceEnergieCuisine}</Text></Text>
-         <Text style={styles.label2}>Type d'aisance  :   <Text style={styles.data}>{formState.typeAisance}</Text></Text>
-</View>):(null)} 
-          <Text style={styles.label2}>Statut d'occupation du logement :   <Text style={styles.data}>{formState.statutOcupationLogement}</Text></Text>
-             
-          </View>
-      {agence=="ISSP" ?(<View style={{backgroundColor:'#f5fffa'}}>
-          <Text style={styles.label2}>Type de logement du batiment principal   :   <Text style={styles.data}>{formState.typeLogementBatimentPrincipal}</Text></Text>
-              <Text style={styles.label2}>Zone de résidence :   <Text style={styles.data}>{formState.zoneResidence}</Text></Text>
-          </View>):(null)}    
-         { agence=="ISSP" ?(<View><View style={{backgroundColor:'#f5fffa'}}>
-          <Text style={styles.label2}>Principale source d'eau en saison sèche   :   <Text style={styles.data}>{formState.principalSourceEauSaisonSeche}</Text></Text>
-          <Text style={styles.label2}>Access à l'eau potable en saison sèche  :   <Text style={styles.data}>{formState.access1}</Text></Text>
-          </View></View>):(null) 
-         }
-         <View style={{backgroundColor:'#f5fffa'}}>
-          <Text style={styles.label2}>Principale source d'eau en saison pluvieuse   :   <Text style={styles.data}>{formState.principalSourceEauSaisonPluvieuse}</Text></Text>
-          <Text style={styles.label2}> Access à l'eau potable en saison pluvieuse  <Text style={styles.data}>{formState.access2}</Text></Text>
-          </View>
-
-          <SummaryFooter
-            label="Modifier le logement"
-            onEdit={() => openSection("Logement,eau et assainissement")}
-          />
+          <SummaryCard
+            title="Logement, eau et assainissement"
+            subtitle="Cadre de vie et accès aux services essentiels">
+            <SummaryGroup title="Cadre de vie">
+              {agence==="ISSP" ? <SummaryRow label="Zone de résidence" value={formState.zoneResidence} /> : null}
+              {agence==="ISSP" ? <SummaryRow label="Type de logement" value={formState.typeLogementBatimentPrincipal} /> : null}
+              <SummaryRow label="Statut d'occupation" value={formState.statutOcupationLogement} />
+              {agence==="ISSP" ? <SummaryRow label="Nombre de pièces" value={formState.nbPieceLogement} /> : null}
+            </SummaryGroup>
+            <SummaryGroup title="Eau">
+              {agence==="ISSP" ? <SummaryRow label="Source en saison sèche" value={formState.principalSourceEauSaisonSeche} /> : null}
+              {agence==="ISSP" ? <SummaryRow label="Accès à l'eau potable en saison sèche" value={formState.access1} badge /> : null}
+              <SummaryRow label="Source en saison pluvieuse" value={formState.principalSourceEauSaisonPluvieuse} />
+              <SummaryRow label="Accès à l'eau potable en saison pluvieuse" value={formState.access2} badge />
+            </SummaryGroup>
+            {agence==="ISSP" ? <SummaryGroup title="Construction">
+              <SummaryRow label="Nature des murs" value={formState.natureMurBatimentPrincipal} />
+              <SummaryRow label="Nature de la toiture" value={formState.natureToitureBatimentPrincipal} />
+              <SummaryRow label="Nature du sol" value={formState.natureSol} />
+            </SummaryGroup> : null}
+            {agence==="ISSP" ? <SummaryGroup title="Services essentiels">
+              <SummaryRow label="Mode d'éclairage" value={formState.principalModeEclairage} />
+              <SummaryRow label="Type d'aisance" value={formState.typeAisance} />
+              <SummaryRow label="Énergie pour la cuisine" value={formState.sourceEnergieCuisine} />
+              <SummaryRow label="Gestion des ordures" value={formState.ordure} />
+            </SummaryGroup> : null}
+            <SummaryFooter
+              label="Modifier le logement"
+              onEdit={() => openSection("Logement,eau et assainissement")}
+            />
+          </SummaryCard>
 
           <View style={styles.container}>
             <Text style={styles.tText}>Moyens d'existence</Text>
@@ -1987,6 +2073,20 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
             label="Modifier les généralités"
             onEdit={() => openSection("Généralités sur le ménage")}
           />
+
+          {__DEV__ && auth?.menageCourant?.source === HOUSEHOLD_SOURCES.LOCAL ? (
+            <View style={styles.systematicInspectionContainer}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => inspectSystematicPayload()}
+                style={styles.systematicInspectionButton}>
+                <AntDesign name="filetext1" size={18} color="#ffffff" />
+                <Text style={styles.systematicInspectionText}>
+                  Voir payload systématique
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
              
           <View style={{justifyContent:'center',alignItems:'center',flexDirection:'row'}}>
     
@@ -2388,6 +2488,26 @@ const styles = StyleSheet.create({
     },
     summaryActionTextPrimary: {
         color: '#ffffff',
+    },
+    systematicInspectionContainer: {
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        paddingVertical: 14,
+    },
+    systematicInspectionButton: {
+        minHeight: 46,
+        paddingHorizontal: 18,
+        borderRadius: 24,
+        backgroundColor: '#6d28d9',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    systematicInspectionText: {
+        color: '#ffffff',
+        fontFamily: fonts.SemiBold,
+        fontSize: 15,
+        marginLeft: 8,
     },
 
     head: {

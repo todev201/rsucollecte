@@ -97,7 +97,9 @@ const MenageItem2 = ({todo}: TodoItemProps) => {
           <AntDesign name="edit" size={18} color={COLORS.primary} />
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.iconBtn, {marginTop: 8, backgroundColor: COLORS.accentLight}]}
+          accessibilityRole="button"
+          accessibilityLabel="Voir le résumé du ménage"
+          style={styles.summaryBtn}
           onPress={async () => {
             setChargement(true);
             auth?.menageCourantEdit(todo);
@@ -107,6 +109,7 @@ const MenageItem2 = ({todo}: TodoItemProps) => {
             setChargement(false);
           }}>
           <AntDesign name="eye" size={18} color={COLORS.accent} />
+          <Text style={styles.summaryBtnText}>Résumé</Text>
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
@@ -163,7 +166,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginLeft: 5,
   },
-  actionsCol: {alignItems: 'center'},
+  actionsCol: {alignItems: 'center', marginLeft: SPACING.sm},
   iconBtn: {
     width: 36,
     height: 36,
@@ -171,6 +174,22 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryFaded,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  summaryBtn: {
+    minHeight: 36,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.accentLight,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.sm,
+    marginTop: SPACING.sm,
+  },
+  summaryBtnText: {
+    fontFamily: FONTS.SemiBold,
+    fontSize: 12,
+    color: COLORS.accent,
+    marginLeft: 5,
   },
 });
 

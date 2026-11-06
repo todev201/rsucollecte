@@ -11,6 +11,7 @@ import {
   Alert,
 } from "react-native";
 import { fonts } from "../fonts";
+import SectionIntro from "./ui/SectionIntro";
 // create a component
 import { SelectList } from "react-native-dropdown-select-list";
 
@@ -182,6 +183,7 @@ const handleScan = async (event: any) => {
   return (
     <ScrollView>
       <View style={styles.container}>
+        <SectionIntro title="Début de la collecte" subtitle="Renseignez le répondant et associez le QR code du ménage." icon="clockcircleo" eyebrow="Ouverture du questionnaire" />
         <Text
           style={{
             fontFamily: fonts.Bold,

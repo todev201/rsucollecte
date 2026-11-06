@@ -3,6 +3,8 @@ import React, { Component, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Button, TextInput, TouchableOpacity, Alert } from 'react-native';
 import DatePicker from 'react-native-date-picker'
 import { fonts } from '../fonts';
+import SectionIntro from './ui/SectionIntro';
+import {QUESTIONNAIRE_STYLES} from '../theme/questionnaire';
 // create a component
 
 import useAuth from '../utilities/hook/useAuth';
@@ -90,6 +92,7 @@ const DateHeure2 = ({navigation}) => {
   },[date])
     return (
         <View style={styles.container}>
+          <SectionIntro title="Fin de la collecte" subtitle="Vérifiez la date, l'heure et la durée avant d'ouvrir le récapitulatif." icon="checkcircleo" eyebrow="Clôture du questionnaire" />
 
         
            <Text style={{fontFamily:fonts.Bold,fontSize:20,color:'black'}}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S8Q8. </Text> Date de fin d'enrégistrement</Text>
@@ -197,9 +200,11 @@ const styles = StyleSheet.create({
       padding:30,
       backgroundColor: '#f8f8ff',
       height:'100%',
-      borderRadius:10
+      borderRadius:10,
+      ...QUESTIONNAIRE_STYLES.screen,
   },
   tInput:{ borderWidth:2,
+    ...QUESTIONNAIRE_STYLES.input,
     borderColor:'#0000ff',
     width:'80%',
     marginTop:10,

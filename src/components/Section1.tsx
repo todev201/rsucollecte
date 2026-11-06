@@ -5,6 +5,8 @@ import {customAlert} from './ui/CustomAlert';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import Geolocation from '@react-native-community/geolocation';
 import { fonts } from '../fonts';
+import {QUESTIONNAIRE_STYLES} from '../theme/questionnaire';
+import SectionIntro from './ui/SectionIntro';
 import useAuth from '../utilities/hook/useAuth';
 
 import AntDesign from 'react-native-vector-icons/AntDesign';
@@ -13,6 +15,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getRealmKey2, HOUSEHOLD_LOCAL_STATUSES, HOUSEHOLD_SOURCES } from '../utilities/utilities';
 import { useInactivity } from '../../Session';
 import { SelectList } from 'react-native-dropdown-select-list';
+import {
+  buildHouseholdRegistrationNumber,
+  selectedCode,
+} from '../utilities/householdIdentification';
 
 
 
@@ -69,6 +75,37 @@ const Section1 = ({navigation}) => {
   const [numero,setNumero]=useState('')
   const [typeMenage,setTypeMenage]=useState('')
   const [statutMenage,setStatutMenage]=useState('')
+  const [numeroConcession,setNumeroConcession]=useState('')
+  const [statutHabitationConcession,setStatutHabitationConcession]=useState('')
+  const [situationGeographiqueConcession,setSituationGeographiqueConcession]=useState('')
+  const [numeroMenageDocumentaire,setNumeroMenageDocumentaire]=useState('')
+  const [regionProvenanceMenage,setRegionProvenanceMenage]=useState('')
+  const [provinceProvenanceMenage,setProvinceProvenanceMenage]=useState('')
+  const [communeProvenanceMenage,setCommuneProvenanceMenage]=useState('')
+  const [localiteProvenanceMenage,setLocaliteProvenanceMenage]=useState('')
+  const [paysOrigineMenage,setPaysOrigineMenage]=useState('')
+  const [numeroEnregistrement,setNumeroEnregistrement]=useState('')
+  const [territoires,setTerritoires]=useState<any[]>([])
+
+  const uniqueOptions=(items:any[],code:string,label:string)=>Array.from(
+    new Map(items.filter(item=>item[code]).map(item=>[
+      String(item[code]),
+      {key:`${item[code]}#${item[label]}`,value:String(item[label] || item[code])},
+    ])).values(),
+  ) as any[]
+  const regionOptions=uniqueOptions(territoires,'codeRegion','nomRegion')
+  const provinceOptions=uniqueOptions(
+    territoires.filter(item=>String(item.codeRegion)===selectedCode(regionProvenanceMenage)),
+    'codeProvince','nomProvince',
+  )
+  const communeOptions=uniqueOptions(
+    territoires.filter(item=>String(item.codeProvince)===selectedCode(provinceProvenanceMenage)),
+    'codeCommune','nomCommune',
+  )
+  const localiteOptions=uniqueOptions(
+    territoires.filter(item=>String(item.codeCommune)===selectedCode(communeProvenanceMenage)),
+    'codeLocalite','libelleLocalite',
+  )
 
   const touchLocalHousehold = (realm:any) => {
     if (!isLocalHousehold) return
@@ -175,7 +212,11 @@ const getAgence=async ()=>{
    const menageCourant = auth?.menageCourant || {}
    const key= await getRealmKey2()
      let realm = new Realm({path: 'rsucollecte.realm', encryptionKey: new Uint8Array(key)})
-  let section1= realm.objects("section1").filtered('numeroMenage == $0', auth?.menageCourant.code)
+  let section1:any= realm.objects("section1").filtered('numeroMenage == $0', auth?.menageCourant.code)
+  setTerritoires(Array.from(realm.objects('localites')).map(item=>JSON.parse(JSON.stringify(item))))
+  const concession:any = menageCourant.localConcessionId
+    ? realm.objectForPrimaryKey('concessions', String(menageCourant.localConcessionId))
+    : null
   if (section1.length>0) {
     setQuartier(section1[0].quartier)
     //console.log('Section 1 :::::: ',section1[0])
@@ -187,10 +228,24 @@ const getAgence=async ()=>{
     setPrecision(section1[0].precision)
     setTypeMenage(section1[0].typeMenage || '')
     setStatutMenage(section1[0].statutMenage || '')
+    setNumeroConcession(section1[0].numeroConcession || String(menageCourant.numeroConcession || ''))
+    setStatutHabitationConcession(section1[0].statutHabitationConcession || concession?.statutHabitation || (isLocalHousehold ? '' : '1#Habité'))
+    setSituationGeographiqueConcession(section1[0].situationGeographiqueConcession || concession?.situationGeographique || '')
+    setNumeroMenageDocumentaire(section1[0].numeroMenageDocumentaire || String(menageCourant.numeroMenage || ''))
+    setRegionProvenanceMenage(section1[0].regionProvenanceMenage || '')
+    setProvinceProvenanceMenage(section1[0].provinceProvenanceMenage || '')
+    setCommuneProvenanceMenage(section1[0].communeProvenanceMenage || '')
+    setLocaliteProvenanceMenage(section1[0].localiteProvenanceMenage || '')
+    setPaysOrigineMenage(section1[0].paysOrigineMenage || '')
+    setNumeroEnregistrement(section1[0].numeroEnregistrement || menageCourant.numeroEnregistrement || '')
     setLoading(false)
     //console.log("Section 1",section1)
   
 } else{
+  setNumeroConcession(String(menageCourant.numeroConcession || concession?.numeroConcession || ''))
+  setStatutHabitationConcession(concession?.statutHabitation || (isLocalHousehold ? '' : '1#Habité'))
+  setSituationGeographiqueConcession(concession?.situationGeographique || '')
+  setNumeroMenageDocumentaire(String(menageCourant.numeroMenage || ''))
   if(agence=="ISSP"){
     setLd(true)
   Geolocation.getCurrentPosition(
@@ -273,6 +328,118 @@ useEffect(()=>{
 
 },[])
 
+useEffect(()=>{
+  setNumeroEnregistrement(buildHouseholdRegistrationNumber({
+    codeRegion,
+    codeProvince,
+    codeCommune,
+    numeroZdc: auth?.localiteCourante?.numeroZdc,
+    numeroConcession,
+    numeroMenage: numeroMenageDocumentaire,
+  }))
+},[
+  codeRegion,
+  codeProvince,
+  codeCommune,
+  auth?.localiteCourante?.numeroZdc,
+  numeroConcession,
+  numeroMenageDocumentaire,
+])
+
+const persistIdentification = async (goNext:boolean) => {
+  const statusCode=selectedCode(statutMenage)
+  const provenanceComplete=Boolean(
+    regionProvenanceMenage && provinceProvenanceMenage &&
+    communeProvenanceMenage && localiteProvenanceMenage,
+  )
+  if (!numeroConcession || !statutHabitationConcession || !numeroMenageDocumentaire) {
+    Alert.alert('Concession requise','Ce ménage doit être associé à une concession habitée avant de poursuivre.')
+    return
+  }
+  if (!typeMenage || !statutMenage) {
+    Alert.alert('Informations requises','Renseignez le type et le statut du ménage.')
+    return
+  }
+  if (statusCode==='2' && !provenanceComplete) {
+    Alert.alert('Provenance requise','Renseignez toute la provenance du ménage PDI.')
+    return
+  }
+  if (statusCode==='3' && paysOrigineMenage.trim().length<2) {
+    Alert.alert('Pays requis',"Renseignez le pays d’origine du ménage réfugié.")
+    return
+  }
+  if (!numeroEnregistrement) {
+    Alert.alert('S1Q12 incomplet','Les codes territoriaux et les numéros documentaires doivent être numériques et complets.')
+    return
+  }
+
+  setChargement(true)
+  let realm:any
+  try {
+    await AsyncStorage.setItem('TAILLE',taille)
+    const key:any=await getRealmKey2()
+    realm=new Realm({path:'rsucollecte.realm',encryptionKey:new Uint8Array(key)})
+    const existing:any=realm.objects('section1').filtered('numeroMenage == $0',auth?.menageCourant.code)
+    const cleanedRegion=statusCode==='2'?regionProvenanceMenage:''
+    const cleanedProvince=statusCode==='2'?provinceProvenanceMenage:''
+    const cleanedCommune=statusCode==='2'?communeProvenanceMenage:''
+    const cleanedLocalite=statusCode==='2'?localiteProvenanceMenage:''
+    const cleanedCountry=statusCode==='3'?paysOrigineMenage.trim():''
+    const values={
+      longitude,latitude,precision,codeCommune,codeProvince,codeRegion,
+      nomCommune,nomRegion,nomProvince,localite,residence,
+      quartier:quartier.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w\s]/gi,'').toUpperCase(),
+      zoneDenombrement,taille,typeMenage,statutMenage,
+      numeroConcession,statutHabitationConcession,situationGeographiqueConcession,
+      numeroMenageDocumentaire,regionProvenanceMenage:cleanedRegion,
+      provinceProvenanceMenage:cleanedProvince,communeProvenanceMenage:cleanedCommune,
+      localiteProvenanceMenage:cleanedLocalite,paysOrigineMenage:cleanedCountry,
+      numeroEnregistrement,
+    }
+    realm.write(()=>{
+      if(existing.length>0){ Object.assign(existing[0],values) }
+      else { realm.create('section1',{numeroMenage:auth?.menageCourant.code,...values}) }
+      if(isLocalHousehold){
+        touchLocalHousehold(realm)
+        const household:any=realm.objectForPrimaryKey('menages',auth?.menageCourant.code)
+        if(household){
+          household.numeroEnregistrement=numeroEnregistrement
+          household.dateDerniereModification=new Date().toISOString()
+        }
+      }
+    })
+
+    if(goNext && typeMenage.startsWith('2#')){
+      const completed:any=realm.objects('menage_enquete').filtered('code == $0',auth?.menageCourant.code)
+      realm.write(()=>{
+        if(completed.length===0){realm.create('menage_enquete',{code:auth?.menageCourant.code})}
+        if(isLocalHousehold){
+          const household:any=realm.objectForPrimaryKey('menages',auth?.menageCourant.code)
+          if(household){household.statutLocal=HOUSEHOLD_LOCAL_STATUSES.TERMINE}
+        }
+      })
+      const storedLocalities=await AsyncStorage.getItem('localitesEdition')
+      const editableLocalities:string[]=storedLocalities?JSON.parse(storedLocalities):[]
+      const currentLocality=String(auth?.localiteCourante?.codeLocalite || '')
+      if(currentLocality && !editableLocalities.includes(currentLocality)){
+        editableLocalities.push(currentLocality)
+        await AsyncStorage.setItem('localitesEdition',JSON.stringify(editableLocalities))
+      }
+      navigation.navigate('Accueil')
+      Alert.alert('Ménage collectif enregistré','La collecte s’arrête sans création de membres.')
+      return
+    }
+    if(goNext){ navigation.navigate('Liste des membres') }
+    else { customAlert('Sauvegarde effectuée') }
+  } catch(error) {
+    console.error('Sauvegarde Section1 impossible',error)
+    Alert.alert('Erreur',"L’identification du ménage n’a pas pu être sauvegardée.")
+  } finally {
+    realm?.close()
+    setChargement(false)
+  }
+}
+
 
 
   
@@ -281,6 +448,16 @@ useEffect(()=>{
       <ScrollView>
 
 <View style={styles.container}>
+  <SectionIntro title="Identification du ménage" subtitle="Territoire, concession, statut, provenance et coordonnées GPS." icon="idcard" eyebrow="Section 1" />
+
+<Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S1Q10_1. </Text>N° concession</Text>
+<TextInput value={numeroConcession} editable={false} style={styles.tInput} placeholder="Attribué lors de la création" placeholderTextColor="grey" />
+<Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S1Q10_1_C. </Text>Statut d’habitation</Text>
+<TextInput value={String(statutHabitationConcession).split('#')[1] || statutHabitationConcession} editable={false} style={styles.tInput} placeholder="Non renseigné" placeholderTextColor="grey" />
+<Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S1Q10_1_D. </Text>Situation géographique / description</Text>
+<TextInput value={situationGeographiqueConcession} editable={false} multiline style={[styles.tInput,{minHeight:70,textAlignVertical:'top'}]} placeholder="Non renseignée" placeholderTextColor="grey" />
+<Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S1Q10_1_1. </Text>N° ménage dans la concession</Text>
+<TextInput value={numeroMenageDocumentaire} editable={false} style={styles.tInput} placeholder="Attribué lors de la création" placeholderTextColor="grey" />
 
 <Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S1Q10_1_1_M. </Text>Type de ménage *</Text>
 <SelectList
@@ -299,11 +476,39 @@ useEffect(()=>{
   inputStyles={{color:'black'}}
   boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%',marginBottom:12}}
   dropdownTextStyles={{color:'black'}}
-  setSelected={(value:string)=>setStatutMenage(value)}
+  setSelected={(value:string)=>{
+    setStatutMenage(value)
+    if(selectedCode(value)==='1'){
+      setRegionProvenanceMenage('');setProvinceProvenanceMenage('');setCommuneProvenanceMenage('');setLocaliteProvenanceMenage('');setPaysOrigineMenage('')
+    } else if(selectedCode(value)==='2'){
+      setPaysOrigineMenage('')
+    } else if(selectedCode(value)==='3'){
+      setRegionProvenanceMenage('');setProvinceProvenanceMenage('');setCommuneProvenanceMenage('');setLocaliteProvenanceMenage('')
+    }
+  }}
   defaultOption={householdStatuses.find(item=>item.key===statutMenage)}
   placeholder={'Sélectionner le statut du ménage'}
   data={householdStatuses}
 />
+
+{selectedCode(statutMenage)==='2' && <View style={{width:'100%'}}>
+  <Text style={styles.tText}>S1Q10_1_2_M1. Région de provenance *</Text>
+  <SelectList save="key" data={regionOptions} setSelected={(value:string)=>{setRegionProvenanceMenage(value);setProvinceProvenanceMenage('');setCommuneProvenanceMenage('');setLocaliteProvenanceMenage('')}} defaultOption={regionOptions.find(item=>item.key===regionProvenanceMenage)} placeholder="Sélectionner la région" inputStyles={{color:'black'}} dropdownTextStyles={{color:'black'}} boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%',marginBottom:12}}/>
+  <Text style={styles.tText}>S1Q10_1_2_M2. Province de provenance *</Text>
+  <SelectList save="key" data={provinceOptions} setSelected={(value:string)=>{setProvinceProvenanceMenage(value);setCommuneProvenanceMenage('');setLocaliteProvenanceMenage('')}} defaultOption={provinceOptions.find(item=>item.key===provinceProvenanceMenage)} placeholder="Sélectionner la province" inputStyles={{color:'black'}} dropdownTextStyles={{color:'black'}} boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%',marginBottom:12}}/>
+  <Text style={styles.tText}>S1Q10_1_2_M3. Commune de provenance *</Text>
+  <SelectList save="key" data={communeOptions} setSelected={(value:string)=>{setCommuneProvenanceMenage(value);setLocaliteProvenanceMenage('')}} defaultOption={communeOptions.find(item=>item.key===communeProvenanceMenage)} placeholder="Sélectionner la commune" inputStyles={{color:'black'}} dropdownTextStyles={{color:'black'}} boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%',marginBottom:12}}/>
+  <Text style={styles.tText}>S1Q10_1_2_M4. Localité de provenance *</Text>
+  <SelectList save="key" data={localiteOptions} setSelected={setLocaliteProvenanceMenage} defaultOption={localiteOptions.find(item=>item.key===localiteProvenanceMenage)} placeholder="Sélectionner la localité" inputStyles={{color:'black'}} dropdownTextStyles={{color:'black'}} boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%',marginBottom:12}}/>
+</View>}
+
+{selectedCode(statutMenage)==='3' && <View style={{width:'100%'}}>
+  <Text style={styles.tText}>Pays d’origine du ménage réfugié *</Text>
+  <TextInput value={paysOrigineMenage} onChangeText={setPaysOrigineMenage} placeholder="Pays d’origine" placeholderTextColor="grey" style={styles.tInput}/>
+</View>}
+
+<Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S1Q12. </Text>Numéro d’enregistrement final</Text>
+<TextInput value={numeroEnregistrement} editable={false} style={styles.tInput} placeholder="Calculé automatiquement" placeholderTextColor="grey" />
 
    { /*<Text style={styles.tText}>Code région *</Text>
 
@@ -668,83 +873,7 @@ SECTIONS
  [styles.netxOk,{marginRight:10}]}
 
     
-     onPress={async ()=>{
-      await AsyncStorage.setItem('TAILLE',taille)
-
-      let exist:any=[]
-       const key:any=await getRealmKey2()
-      let realm = new Realm({path: 'rsucollecte.realm', encryptionKey: new Uint8Array(key)})
-       exist=realm.objects("section1").filtered('numeroMenage == $0', auth?.menageCourant.code)
-     
-      if(exist.length>0){
-        
-        
-       // console.log("section1 existante province",exist[0].codeProvince)
-      
-        realm.write(() => {
-         
-          exist[0].longitude=longitude,
-          exist[0].latitude=latitude,
-          exist[0].precision=precision,
-          exist[0].codeCommune=codeCommune,
-          exist[0].codeProvince=codeProvince,
-          exist[0].codeRegion=codeRegion,
-          exist[0].nomCommune=nomCommune,
-          exist[0].nomRegion=nomRegion,
-          exist[0].nomProvince=nomProvince,
-          exist[0].localite=localite,
-          exist[0].residence=residence,
-          exist[0].quartier=quartier.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s]/gi, '').toUpperCase(),
-          exist[0].taille=taille,
-          exist[0].zoneDenombrement=zoneDenombrement
-          exist[0].typeMenage=typeMenage
-          exist[0].statutMenage=statutMenage
-          
-         
-        }
-    
-          
-     
-     )
-    
-     // customAlert("Enregistrement reussi")
-      }
-      else{
-        realm.write(()=>{
-          realm.create('section1', {
-            numeroMenage:auth?.menageCourant.code,
-            longitude:longitude,
-            latitude:latitude,
-            precision:precision,
-            codeCommune:codeCommune,
-            codeProvince:codeProvince,
-            codeRegion:codeRegion,
-            nomCommune:nomCommune,
-            nomRegion:nomRegion,
-            nomProvince:nomProvince,
-            localite:localite,
-            residence:residence,
-            quartier:quartier.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s]/gi, '').toUpperCase(),
-            zoneDenombrement:zoneDenombrement,
-            taille:taille
-            ,typeMenage:typeMenage
-            ,statutMenage:statutMenage
-           
-          })
-          ; 
-        })
-      
-    
-      }
-      if (isLocalHousehold) {
-        realm.write(() => touchLocalHousehold(realm))
-      }
-      realm.close()
-      customAlert("Sauvegarde effectuée")
-
-      // navigation.navigate('Liste des membres')
-       
-       }}>
+     onPress={()=>persistIdentification(false)}>
    {/* <Text style={{textAlign:'center',color:'white',fontSize:20}}>
        SECTION SUIVANTE
     </Text>*/}
@@ -758,91 +887,9 @@ SECTIONS
  style={
   (agence=="ISSP" && ( quartier.length<2 || loading ))? styles.nextPasOk:
  styles.netxOk}
- disabled={
-  agence=="ISSP" && 
- (quartier.length==0||loading||typeMenage.length==0||statutMenage.length==0||typeMenage.startsWith('2#'))
-}
+ disabled={agence=="ISSP" && (quartier.length==0||loading)}
     
-     onPress={async ()=>{
-      if(typeMenage.startsWith('2#')){
-        Alert.alert('Ménage collectif','La collecte s’arrête pour un ménage collectif.')
-        return
-      }
-      await AsyncStorage.setItem('TAILLE',taille)
-     setChargement(true)
-      let exist:any=[]
-      const key:any=await getRealmKey2()
-      let realm = new Realm({path: 'rsucollecte.realm', encryptionKey: new Uint8Array(key)})
-       exist=realm.objects("section1").filtered('numeroMenage == $0', auth?.menageCourant.code)
-     
-      if(exist.length>0){
-        
-        
-       // console.log("section1 existante province",exist[0].codeProvince)
-      
-        realm.write(() => {
-         
-          exist[0].longitude=longitude,
-          exist[0].latitude=latitude,
-          exist[0].precision=precision,
-          exist[0].codeCommune=codeCommune,
-          exist[0].codeProvince=codeProvince,
-          exist[0].codeRegion=codeRegion,
-          exist[0].nomCommune=nomCommune,
-          exist[0].nomRegion=nomRegion,
-          exist[0].nomProvince=nomProvince,
-          exist[0].localite=localite,
-          exist[0].residence=residence,
-          exist[0].quartier=quartier.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s]/gi, '').toUpperCase(),
-          exist[0].taille=taille,
-          exist[0].zoneDenombrement=zoneDenombrement
-          exist[0].typeMenage=typeMenage
-          exist[0].statutMenage=statutMenage
-          
-         
-        }
-    
-          
-     
-     )
-    
-     // customAlert("Enregistrement reussi")
-      }
-      else{
-        realm.write(()=>{
-          realm.create('section1', {
-            numeroMenage:auth?.menageCourant.code,
-            longitude:longitude,
-            latitude:latitude,
-            precision:precision,
-            codeCommune:codeCommune,
-            codeProvince:codeProvince,
-            codeRegion:codeRegion,
-            nomCommune:nomCommune,
-            nomRegion:nomRegion,
-            nomProvince:nomProvince,
-            localite:localite,
-            residence:residence,
-            quartier:quartier.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s]/gi, '').toUpperCase(),
-            zoneDenombrement:zoneDenombrement,
-            taille:taille
-            ,typeMenage:typeMenage
-            ,statutMenage:statutMenage
-           
-          })
-          ; 
-        })
-      
-    
-      }
-      if (isLocalHousehold) {
-        realm.write(() => touchLocalHousehold(realm))
-      }
-      realm.close()
-      setChargement(false)
-       navigation.navigate('Liste des membres')
-       
-       }}>
+     onPress={()=>persistIdentification(true)}>
    {/* <Text style={{textAlign:'center',color:'white',fontSize:20}}>
        SECTION SUIVANTE
     </Text>*/}
@@ -893,9 +940,11 @@ SECTIONS
 // define your styles
 const styles = StyleSheet.create({
     container: {
+      ...QUESTIONNAIRE_STYLES.screen,
     flex: 1,
     padding: 16,
     backgroundColor: '#F4F6FB',
+    ...QUESTIONNAIRE_STYLES.screen,
   },
     netxOk:{ 
     backgroundColor:'grey',
@@ -916,6 +965,7 @@ const styles = StyleSheet.create({
       backgroundColor:'#b22222'
     },
     tInput:{ 
+      ...QUESTIONNAIRE_STYLES.input,
     width:'90%',
     height:52,
     marginTop:4,
@@ -933,6 +983,7 @@ const styles = StyleSheet.create({
     shadowOffset:{width:0,height:2},
     shadowOpacity:1,
     shadowRadius:4,
+    ...QUESTIONNAIRE_STYLES.input,
   },
     tInput2:{ borderWidth:2,
       width:'90%',
@@ -942,6 +993,7 @@ const styles = StyleSheet.create({
       borderColor:'#0000ff',
    color:'black'},
     tText:{
+      ...QUESTIONNAIRE_STYLES.question,
     color:'#0F172A',
     textAlign:'left',
     fontFamily:fonts.SemiBold,
@@ -949,6 +1001,7 @@ const styles = StyleSheet.create({
     marginBottom:6,
     marginTop:10,
     lineHeight:20,
+    ...QUESTIONNAIRE_STYLES.question,
   },
 
     shadow: {

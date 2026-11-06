@@ -5,6 +5,8 @@ import {customAlert} from './ui/CustomAlert';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { Input } from 'react-native-elements';
 import { fonts } from '../fonts';
+import {QUESTIONNAIRE_STYLES} from '../theme/questionnaire';
+import SectionIntro from './ui/SectionIntro';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import useAuth from '../utilities/hook/useAuth';
 import { SelectList } from 'react-native-dropdown-select-list';
@@ -187,6 +189,7 @@ const Section6_2 = ({navigation}) => {
       <ScrollView>
 
 <View style={styles.container}>
+  <SectionIntro title="Biens non productifs" subtitle="Équipements domestiques et biens disponibles dans le ménage." icon="appstore-o" eyebrow="Section 6 · 2/2" />
 
 <View style={{width:'90%',paddingTop:11}} >
 <Text style={{color:'black',textAlign:'center',fontFamily:fonts.Bold,fontSize:20}}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q. </Text>Biens non productifs</Text>
@@ -482,7 +485,7 @@ onChangeText={(value)=>{
 
 
      <Text style={( telephoneMobil.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
-     <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_07. </Text>Nombre de téléphones mobiles *</Text>
+     <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_08. </Text>Nombre de téléphones mobiles *</Text>
          <TextInput 
          keyboardType='numeric'
   placeholder='' 
@@ -512,7 +515,7 @@ onChangeText={(value)=>{
   style={styles.tInput}
   
   /><Text style={( cuisiniere.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
-     <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_08. </Text>Nombre de cuisinières (gaz,electrique) *</Text>
+     <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_09. </Text>Nombre de cuisinières (gaz,electrique) *</Text>
          <TextInput 
          keyboardType='numeric'
   placeholder='' 
@@ -584,7 +587,7 @@ onChangeText={(value)=>{
   
   
   <Text style={( foyerAmeliore.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
-     <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_09. </Text>Nombre de foyers améliorés *</Text>
+     <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_10. </Text>Nombre de foyers améliorés *</Text>
          <TextInput 
          keyboardType='numeric'
   placeholder='' 
@@ -616,7 +619,7 @@ onChangeText={(value)=>{
   }}
   
   /><Text style={( matelas.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
-     <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_10. </Text>Nombre de matelas *</Text>
+     <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_11. </Text>Nombre de matelas *</Text>
          <TextInput 
          keyboardType='numeric'
   placeholder='' 
@@ -650,7 +653,7 @@ onChangeText={(value)=>{
   
   />
     { agence=="ISSP"? (<View><Text style={( decodeur.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
-     <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_11. </Text>Nombre de décodeurs *</Text>
+     <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_12. </Text>Nombre de décodeurs *</Text>
          <TextInput 
          keyboardType='numeric'
   placeholder='' 
@@ -683,7 +686,7 @@ onChangeText={(value)=>{
   /></View>):(null)
      }
      <Text style={( plaqueSolaire.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
-     <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_12. </Text>Nombre de panneaux solaires *</Text>
+     <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S6Q2_13. </Text>Nombre de panneaux solaires *</Text>
          <TextInput 
          keyboardType='numeric'
   placeholder='' 
@@ -724,7 +727,7 @@ onChangeText={(value)=>{
  }}
 
 placeholderTextColor={'black'}
-style={[styles.tInput,{backgroundColor:'grey'}]}
+style={[styles.tInput, QUESTIONNAIRE_STYLES.calculatedInput]}
 
 />
      
@@ -1226,9 +1229,11 @@ errorMessage='ENTER A VALID ERROR HERE'
 // define your styles
 const styles = StyleSheet.create({
   container: {
+    ...QUESTIONNAIRE_STYLES.screen,
     flex: 1,
     padding: 16,
     backgroundColor: '#F4F6FB',
+    ...QUESTIONNAIRE_STYLES.screen,
   },
 selectT:{
     fontSize:15,
@@ -1243,6 +1248,7 @@ drop:{
   },
 
 select:{
+  ...QUESTIONNAIRE_STYLES.field,
     borderWidth:1.5,
     borderRadius:10,
     borderColor:'#DDE3F0',
@@ -1254,9 +1260,11 @@ select:{
     shadowColor:'rgba(27,79,216,0.12)',
     shadowOffset:{width:0,height:2},
     shadowOpacity:1,
-    shadowRadius:4,
+  shadowRadius:4,
+  ...QUESTIONNAIRE_STYLES.field,
   },
 tInput:{ 
+  ...QUESTIONNAIRE_STYLES.input,
     width:'90%',
     height:52,
     marginTop:4,
@@ -1273,16 +1281,19 @@ tInput:{
     shadowColor:'rgba(27,79,216,0.12)',
     shadowOffset:{width:0,height:2},
     shadowOpacity:1,
-    shadowRadius:4,
+  shadowRadius:4,
+  ...QUESTIONNAIRE_STYLES.input,
   },
 tText:{
+  ...QUESTIONNAIRE_STYLES.question,
     color:'#0F172A',
     textAlign:'left',
     fontFamily:fonts.SemiBold,
     fontSize:14,
     marginBottom:6,
     marginTop:10,
-    lineHeight:20,
+  lineHeight:20,
+  ...QUESTIONNAIRE_STYLES.question,
   }
 });
 

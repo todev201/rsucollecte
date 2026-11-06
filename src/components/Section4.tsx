@@ -13,6 +13,9 @@ import { getRealmKey2 } from '../utilities/utilities';
 import { useInactivity } from '../../Session';
 import {validateHouseholdMembers} from '../utilities/householdMembers';
 import {computeWaterAccess} from '../utilities/householdCalculations';
+import QuestionHeader from './ui/QuestionHeader';
+import {COLORS, RADIUS, SHADOWS, SPACING} from '../theme';
+import SectionIntro from './ui/SectionIntro';
 
 
 const sexe=[{label:'Masculin',value:'1'},{label:'Feminin',value:'2'}]
@@ -496,12 +499,13 @@ useEffect(()=>{
     return (
       <ScrollView >
   <View style={styles.container}>
+    <SectionIntro title="Logement, eau et assainissement" subtitle="Cadre de vie, accès à l'eau, construction et services essentiels." icon="home" eyebrow="Section 4" />
 
     
 
  {agence=="ISSP" ?(<View>
   <View style={{paddingTop:5}}>
-     <Text style={( zoneResidence.length==0)?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S4Q1. </Text>Quelle est la zone de résidence du ménage ? *</Text>
+     <QuestionHeader reference="S4Q1" label="Quelle est la zone de résidence du ménage ?" required invalid={zoneResidence.length===0} />
 
 <SelectList
       dropdownTextStyles={styles.drop}
@@ -524,8 +528,7 @@ useEffect(()=>{
 
 {agence=="ISSP"?(<View>
   <View style={{paddingTop:5}}>
-<Text style={( typeLogementBatimenePrincipal.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
-  <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S4Q2. </Text>Quel est le type de logement du bâtiment principal ? *</Text>
+<QuestionHeader reference="S4Q2" label="Quel est le type de logement du bâtiment principal ?" required invalid={typeLogementBatimenePrincipal.length===0} />
 
 <SelectList
 save={'key'}
@@ -568,7 +571,7 @@ save={'key'}
 
 
 <View style={{paddingTop:5}}>
-<Text style={( principalSourceEau.length==0)?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S4Q3. </Text>Quelle est la principale source d'approvisionnement en eau de boisson du ménage en saison sèche ? *</Text>
+<QuestionHeader reference="S4Q3" label="Quelle est la principale source d'approvisionnement en eau de boisson du ménage en saison sèche ?" required invalid={principalSourceEau.length===0} />
 
 <SelectList
       dropdownTextStyles={styles.drop}
@@ -586,7 +589,7 @@ save={'key'}
 </View>
 </View>):(null)}
 <View style={{paddingTop:5}}>
-<Text style={( principalSourceEau2.length==0)?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S4Q4. </Text>Quelle est la principale source d'approvisionnement en eau de boisson du ménage en saison pluvieuse ? *</Text>
+<QuestionHeader reference="S4Q4" label="Quelle est la principale source d'approvisionnement en eau de boisson du ménage en saison pluvieuse ?" required invalid={principalSourceEau2.length===0} />
 
 <SelectList
       dropdownTextStyles={styles.drop}
@@ -622,7 +625,7 @@ save={'key'}
 
 
  {agence=="ISSP"?(<View style={{paddingTop:5}}>
-<Text style={(access1.length==0)?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S4Q5. </Text>Le ménage a t-il accès à l'eau potable en saison sèche ? *</Text>
+<QuestionHeader reference="S4Q5" label="Le ménage a-t-il accès à l'eau potable en saison sèche ?" hint="Réponse calculée automatiquement à partir de la source d'eau." required invalid={access1.length===0} />
 <SelectList
   save={'key'}
   inputStyles={styles.selectT}
@@ -659,7 +662,7 @@ save={'key'}
 
 
 <View style={{paddingTop:5}}>
-<Text style={(access2.length==0)?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S4Q6. </Text>Le ménage a t-il accès à l'eau potable en saison pluvieuse ? *</Text>
+<QuestionHeader reference="S4Q6" label="Le ménage a-t-il accès à l'eau potable en saison pluvieuse ?" hint="Réponse calculée automatiquement à partir de la source d'eau." required invalid={access2.length===0} />
 <SelectList
   save={'key'}
   inputStyles={styles.selectT}
@@ -1664,25 +1667,21 @@ onPress={async ()=>{
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 16,
-    backgroundColor: '#F4F6FB',
+    padding: SPACING.md,
+    backgroundColor: COLORS.background,
   },
   select:{
     borderWidth:1.5,
-    borderRadius:10,
-    borderColor:'#DDE3F0',
-    backgroundColor:'#FFFFFF',
-    width:'90%',
+    borderRadius:RADIUS.md,
+    borderColor:COLORS.border,
+    backgroundColor:COLORS.surface,
+    width:'100%',
     marginTop:4,
     marginBottom:12,
-    elevation:2,
-    shadowColor:'rgba(27,79,216,0.12)',
-    shadowOffset:{width:0,height:2},
-    shadowOpacity:1,
-    shadowRadius:4,
+    ...SHADOWS.sm,
   },
   tInput:{ 
-    width:'90%',
+    width:'100%',
     height:52,
     marginTop:4,
     marginBottom:12,

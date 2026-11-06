@@ -11,6 +11,8 @@ import useAuth from '../utilities/hook/useAuth';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import SelectionMultiple from './MulitiSelect';
 import { fonts } from '../fonts';
+import {QUESTIONNAIRE_STYLES} from '../theme/questionnaire';
+import SectionIntro from './ui/SectionIntro';
 import SectionTree from './Photo';
 import  Realm from "realm";
 import MultiSelect from 'react-native-multiple-select';
@@ -1424,6 +1426,7 @@ useEffect(()=>{
     return (
       <ScrollView >
   <View style={styles.container}>
+    <SectionIntro title="Situation du membre" subtitle="Éducation, santé, activité et situation professionnelle." icon="profile" eyebrow="Membres · 2/2" />
 
     
 
@@ -1492,7 +1495,7 @@ save={'key'}
 
 <View style={{paddingTop:1,marginBottom:20}}>
 <Text style={(selectedItems2.length==0||
-    typeDoc.length==0 )?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S3Q10_2. </Text>Quel est le document d'identité principal de <Text style={{color:'black',fontFamily:fonts.Black}}>{prenom}</Text> ? *</Text>
+    typeDoc.length==0 )?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S3Q10_1. </Text>Quel est le document d'identité principal de <Text style={{color:'black',fontFamily:fonts.Black}}>{prenom}</Text> ? *</Text>
 <SelectList
  save={"key"}
 
@@ -1547,7 +1550,7 @@ else if(value=="2#Passeport" && edition=="non"){
   ((selectedItems2.includes("1#CNIB") && act.includes("2#Non"))||cnib)?(<View>
 
 <Text style={(   justification.length<10)?[styles.tText,{color:'red'}]:styles.tText}>
-<Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S3Q10_3 </Text> {prenom} ne possède pas d'acte de naissance, veuillez expliquer la possession de CNIB sans acte de naissance (10 caractères minimum) *</Text>
+<Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S3Q10-2 </Text> {prenom} ne possède pas d'acte de naissance, veuillez expliquer la possession de CNIB sans acte de naissance (10 caractères minimum) *</Text>
    <TextInput 
    
     placeholder='' 
@@ -2287,7 +2290,10 @@ boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%'}}
       </TouchableOpacity>
       <TouchableOpacity
         style={[styles.radioBtn, checkedChronique === 'second' && styles.radioBtnSelected]}
-        onPress={() => { setCheckedChronique('second'); setMaladieChronique('2#Non'); setDataI2I([]); }}
+        onPress={() => {
+          setCheckedChronique('second'); setMaladieChronique('2#Non');
+          setDataI2I([]); setSelectedItems2M([]); setAutreMaladie('');
+        }}
         activeOpacity={0.75}>
         <View style={[styles.radioCircle, checkedChronique === 'second' && styles.radioCircleSelected]}>
           {checkedChronique === 'second' && <View style={styles.radioCircleInner} />}
@@ -2541,7 +2547,7 @@ boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%'}}
 
 {travail=="1#Oui-salarié"?(<View style={{paddingTop:5}}>
 <Text style={(serviceOuProduitEmployeur.length==0 )?[styles.tText,{color:'red'}]:styles.tText}>
-  <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S3Q26_3. </Text>
+  <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S3Q26. </Text>
  
   Quels produits (ou services) principaux l’employeur ou l’entreprise dans laquelle <Text style={{color:'black',fontFamily:fonts.Black}}>{prenom}</Text>  a exercé son emploi fabrique (ou fournit) t-il ?*</Text>
 
@@ -3453,11 +3459,14 @@ else{
 // define your styles
 const styles = StyleSheet.create({
   container: {
+    ...QUESTIONNAIRE_STYLES.screen,
     flex: 1,
     padding: 16,
     backgroundColor: '#F4F6FB',
+    ...QUESTIONNAIRE_STYLES.screen,
   },
   select:{
+    ...QUESTIONNAIRE_STYLES.field,
     borderWidth:1.5,
     borderRadius:10,
     borderColor:'#DDE3F0',
@@ -3470,8 +3479,10 @@ const styles = StyleSheet.create({
     shadowOffset:{width:0,height:2},
     shadowOpacity:1,
     shadowRadius:4,
+    ...QUESTIONNAIRE_STYLES.field,
   },
   tInput:{ 
+    ...QUESTIONNAIRE_STYLES.input,
     width:'90%',
     height:52,
     marginTop:4,
@@ -3489,8 +3500,10 @@ const styles = StyleSheet.create({
     shadowOffset:{width:0,height:2},
     shadowOpacity:1,
     shadowRadius:4,
+    ...QUESTIONNAIRE_STYLES.input,
   },
   tText:{
+    ...QUESTIONNAIRE_STYLES.question,
     color:'#0F172A',
     textAlign:'left',
     fontFamily:fonts.SemiBold,
@@ -3498,6 +3511,7 @@ const styles = StyleSheet.create({
     marginBottom:6,
     marginTop:10,
     lineHeight:20,
+    ...QUESTIONNAIRE_STYLES.question,
   },
    
   selectT:{

@@ -9,6 +9,8 @@ import { MultipleSelectList, SelectList } from 'react-native-dropdown-select-lis
 import SelectionMultiple2 from './MultiSelect2';
 import SelectionMultiple3 from './MultiSelect3';
 import { fonts } from '../fonts';
+import {QUESTIONNAIRE_STYLES} from '../theme/questionnaire';
+import SectionIntro from './ui/SectionIntro';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import useAuth from '../utilities/hook/useAuth';
 import CheckBox from '@react-native-community/checkbox'
@@ -529,6 +531,7 @@ for (let j = 0; j < section3_2Copy.length; j++) {
     return (
       <ScrollView>
    <View style={styles.container}>
+     <SectionIntro title="Accès aux services sociaux" subtitle="Éducation, santé, recours, mutuelle et assurance." icon="medicinebox" eyebrow="Section 7" />
 
    <View style={{flexDirection:'row',width:'90%',paddingTop:20}}>
     <Text style={( checked.length==0)?[styles.tText,{color:'red'}]:styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S7Q1. </Text>
@@ -1087,7 +1090,7 @@ save={'key'}
 
 
 <View><View style={{flexDirection:'row',width:'90%',paddingTop:20}}>
-    <Text style={( (premierRecoursMembre.length==0))?[styles.tText,{color:'red'}]:styles.tText} ><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S7Q5. </Text>
+    <Text style={( (premierRecoursMembre.length==0))?[styles.tText,{color:'red'}]:styles.tText} ><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S7Q5a. </Text>
     En premier recours, où amenez-vous les autres membres de votre ménage pour des soins en cas de maladies ? *</Text>
 
 
@@ -1216,7 +1219,7 @@ save={'key'}
 
 
 <View style={{flexDirection:'row',width:'90%',paddingTop:20}}>
-    <Text style={( (premierRecoursEnfants.length==0))?[styles.tText,{color:'red'}]:styles.tText} ><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S7Q5. </Text>
+    <Text style={( (premierRecoursEnfants.length==0))?[styles.tText,{color:'red'}]:styles.tText} ><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S7Q5b. </Text>
     En premier recours, où amenez-vous les enfants de 0 – 5 ans et les femmes enceintes membres de votre ménage pour des soins en cas de maladies ? *</Text>
 
 
@@ -2020,9 +2023,11 @@ errorMessage='ENTER A VALID ERROR HERE'
 // define your styles
 const styles = StyleSheet.create({
     container: {
+      ...QUESTIONNAIRE_STYLES.screen,
     flex: 1,
     padding: 16,
     backgroundColor: '#F4F6FB',
+    ...QUESTIONNAIRE_STYLES.screen,
   },
     checkbox: {
       alignSelf: 'center',backgroundColor:'black'
@@ -2040,6 +2045,7 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
     select:{
+      ...QUESTIONNAIRE_STYLES.field,
     borderWidth:1.5,
     borderRadius:10,
     borderColor:'#DDE3F0',
@@ -2052,8 +2058,10 @@ const styles = StyleSheet.create({
     shadowOffset:{width:0,height:2},
     shadowOpacity:1,
     shadowRadius:4,
+    ...QUESTIONNAIRE_STYLES.field,
   },
     tInput:{ 
+      ...QUESTIONNAIRE_STYLES.input,
     width:'90%',
     height:52,
     marginTop:4,
@@ -2071,8 +2079,10 @@ const styles = StyleSheet.create({
     shadowOffset:{width:0,height:2},
     shadowOpacity:1,
     shadowRadius:4,
+    ...QUESTIONNAIRE_STYLES.input,
   },
     tText:{
+      ...QUESTIONNAIRE_STYLES.question,
     color:'#0F172A',
     textAlign:'left',
     fontFamily:fonts.SemiBold,
@@ -2080,6 +2090,7 @@ const styles = StyleSheet.create({
     marginBottom:6,
     marginTop:10,
     lineHeight:20,
+    ...QUESTIONNAIRE_STYLES.question,
   }
 });
 

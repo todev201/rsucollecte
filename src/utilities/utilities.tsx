@@ -56,6 +56,8 @@ export interface HouseholdContextValue {
   telRepondant: string;
   numeroConcession: number | null;
   numeroMenage: number | null;
+  localConcessionId: string;
+  numeroEnregistrement: string;
   numeroCoupon: string;
   serverHouseholdId: string | null;
   [key: string]: unknown;
@@ -77,6 +79,8 @@ export const EMPTY_HOUSEHOLD_CONTEXT: HouseholdContextValue = {
   telRepondant: '',
   numeroConcession: null,
   numeroMenage: null,
+  localConcessionId: '',
+  numeroEnregistrement: '',
   numeroCoupon: '',
   serverHouseholdId: null,
 };
@@ -113,6 +117,8 @@ export function normalizeHouseholdContext(
     telRepondant: String(household.telRepondant ?? ''),
     numeroConcession: household.numeroConcession ?? null,
     numeroMenage: household.numeroMenage ?? null,
+    localConcessionId: String(household.localConcessionId ?? ''),
+    numeroEnregistrement: String(household.numeroEnregistrement ?? ''),
     numeroCoupon: String(
       household.numeroCoupon ?? household.coupon ?? '',
     ),

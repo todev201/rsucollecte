@@ -5,6 +5,8 @@ import {customAlert} from './ui/CustomAlert';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { Input } from 'react-native-elements';
 import { fonts } from '../fonts';
+import {QUESTIONNAIRE_STYLES} from '../theme/questionnaire';
+import SectionIntro from './ui/SectionIntro';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import useAuth from '../utilities/hook/useAuth';
 import { SelectList } from 'react-native-dropdown-select-list';
@@ -258,6 +260,7 @@ const Section8 = ({navigation}) => {
       <ScrollView>
 
 <View style={styles.container}>
+  <SectionIntro title="Synthèse et observations" subtitle="Vérifiez les données calculées et complétez les observations finales." icon="solution1" eyebrow="Section 8" />
 
 <View style={{width:'90%',paddingTop:11}} >
    
@@ -271,7 +274,7 @@ const Section8 = ({navigation}) => {
 placeholder='' 
 
 placeholderTextColor={'black'}
-style={styles.tInput}
+style={[styles.tInput, QUESTIONNAIRE_STYLES.calculatedInput]}
 editable={false}
 value={personneTravail}
 
@@ -288,7 +291,7 @@ onChangeText={(value)=>{
 placeholder='' 
 
 placeholderTextColor={'black'}
-style={styles.tInput}
+style={[styles.tInput, QUESTIONNAIRE_STYLES.calculatedInput]}
 
 value={mineur}
 editable={false}
@@ -308,7 +311,7 @@ onChangeText={(value)=>{
          <Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>{reference} </Text>
          {label}
        </Text>
-       <TextInput keyboardType='numeric' style={styles.tInput} value={value} editable={false} />
+       <TextInput keyboardType='numeric' style={[styles.tInput, QUESTIONNAIRE_STYLES.calculatedInput]} value={value} editable={false} />
      </View>
    ))}
    {!isLocalHousehold && <><Text style={( taillePre.length==0)?[styles.tText,{color:'red'}]:styles.tText}>
@@ -342,7 +345,7 @@ onChangeText={(value)=>{
         placeholder='' 
 
         placeholderTextColor={'black'}
-        style={styles.tInput}
+        style={[styles.tInput, QUESTIONNAIRE_STYLES.calculatedInput]}
 
         value={tailleCollecte}
         editable={false}
@@ -987,9 +990,11 @@ errorMessage='ENTER A VALID ERROR HERE'
 // define your styles
 const styles = StyleSheet.create({
   container: {
+    ...QUESTIONNAIRE_STYLES.screen,
     flex: 1,
     padding: 16,
     backgroundColor: '#F4F6FB',
+    ...QUESTIONNAIRE_STYLES.screen,
   },
 selectT:{
     fontSize:15,
@@ -1004,6 +1009,7 @@ drop:{
   },
 
 select:{
+  ...QUESTIONNAIRE_STYLES.field,
     borderWidth:1.5,
     borderRadius:10,
     borderColor:'#DDE3F0',
@@ -1015,9 +1021,11 @@ select:{
     shadowColor:'rgba(27,79,216,0.12)',
     shadowOffset:{width:0,height:2},
     shadowOpacity:1,
-    shadowRadius:4,
+  shadowRadius:4,
+  ...QUESTIONNAIRE_STYLES.field,
   },
 tInput:{ 
+  ...QUESTIONNAIRE_STYLES.input,
     width:'90%',
     height:52,
     marginTop:4,
@@ -1034,16 +1042,19 @@ tInput:{
     shadowColor:'rgba(27,79,216,0.12)',
     shadowOffset:{width:0,height:2},
     shadowOpacity:1,
-    shadowRadius:4,
+  shadowRadius:4,
+  ...QUESTIONNAIRE_STYLES.input,
   },
 tText:{
+  ...QUESTIONNAIRE_STYLES.question,
     color:'#0F172A',
     textAlign:'left',
     fontFamily:fonts.SemiBold,
     fontSize:14,
     marginBottom:6,
     marginTop:10,
-    lineHeight:20,
+  lineHeight:20,
+  ...QUESTIONNAIRE_STYLES.question,
   }
 });
 
