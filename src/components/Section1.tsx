@@ -507,8 +507,6 @@ const persistIdentification = async (goNext:boolean) => {
   <TextInput value={paysOrigineMenage} onChangeText={setPaysOrigineMenage} placeholder="Pays d’origine" placeholderTextColor="grey" style={styles.tInput}/>
 </View>}
 
-<Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S1Q12. </Text>Numéro d’enregistrement final</Text>
-<TextInput value={numeroEnregistrement} editable={false} style={styles.tInput} placeholder="Calculé automatiquement" placeholderTextColor="grey" />
 
    { /*<Text style={styles.tText}>Code région *</Text>
 

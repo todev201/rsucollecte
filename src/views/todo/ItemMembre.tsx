@@ -1,4 +1,4 @@
-import React, {PropsWithChildren, useEffect, useState} from 'react';
+import React, {PropsWithChildren, useState} from 'react';
 import {View, Text, StyleSheet, TouchableOpacity, Alert} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import useAuth from '../../utilities/hook/useAuth';
@@ -7,36 +7,52 @@ import AntDesign from 'react-native-vector-icons/AntDesign';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
 import Dialog from 'react-native-dialog';
 import {COLORS, FONTS, RADIUS, SHADOWS, SPACING} from '../../theme';
+import {getRealmKey2} from '../../utilities/utilities';
+import {deleteHouseholdMemberRecords} from '../../utilities/householdMemberDeletion';
 
-type TodoItemProps = PropsWithChildren<{todo: any}>;
+type TodoItemProps = PropsWithChildren<{
+  todo: any;
+  onDeleted?: () => void | Promise<void>;
+}>;
 
-const MembreItem = ({todo}: TodoItemProps) => {
+const MembreItem = ({todo, onDeleted}: TodoItemProps) => {
   const auth = useAuth();
   const [confirm, setConfirm] = useState(false);
   const navigation = useNavigation();
   const isChef = todo['partie1'].numeroOrdre === '1';
 
-  const deletePersonByNumero = (numero: string) => {
-    let realm = new Realm({path: 'rsucollecte.realm'});
-    const s1 = realm
-      .objects('section3_1')
-      .filtered(`numeroOrdre=='${numero}'`)
-      .filtered(`numeroMenage=='${auth?.menageCourant.code}'`);
-    const s2 = realm
-      .objects('section3_2')
-      .filtered(`numeroOrdre=='${numero}'`)
-      .filtered(`numeroMenage=='${auth?.menageCourant.code}'`);
-    if (s1.length > 0) {
-      realm.write(() => realm.delete(s1));
-    }
-    if (s2.length > 0) {
-      realm.write(() => realm.delete(s2));
+  const deletePersonByNumero = async (numero: string) => {
+    let realm: Realm | undefined;
+    try {
+      const householdId = String(auth?.menageCourant?.code ?? '');
+      const key: any = await getRealmKey2();
+      realm = new Realm({
+        path: 'rsucollecte.realm',
+        encryptionKey: new Uint8Array(key),
+      });
+      const deletedCount = deleteHouseholdMemberRecords(
+        realm,
+        householdId,
+        String(numero),
+      );
+      if (deletedCount === 0) {
+        Alert.alert('Membre introuvable', 'Aucune donnée membre n’a été supprimée.');
+        return;
+      }
+      await onDeleted?.();
       Alert.alert(
         'Suppression réussie',
         `Le membre "${todo['partie1'].nom} ${todo['partie1'].prenom}" a été supprimé.`,
       );
+    } catch (error) {
+      console.error('Impossible de supprimer le membre', error);
+      Alert.alert(
+        'Suppression impossible',
+        'Le membre n’a pas pu être supprimé. Veuillez réessayer.',
+      );
+    } finally {
+      realm?.close();
     }
-    realm.close();
   };
 
   return (
@@ -79,13 +95,24 @@ const MembreItem = ({todo}: TodoItemProps) => {
             Appuyez pour modifier
           </Text>
         </View>
+        {isChef ? (
+          <View style={styles.infoRow}>
+            <AntDesign name="lock1" size={11} color={COLORS.textMuted} />
+            <Text style={styles.infoText}>Chef protégé contre la suppression</Text>
+          </View>
+        ) : null}
       </View>
 
       {/* Bouton supprimer (pas pour le chef) */}
       {!isChef && (
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`Supprimer ${todo['partie1'].nom} ${todo['partie1'].prenom}`}
           style={styles.deleteBtn}
-          onPress={() => setConfirm(true)}>
+          onPress={event => {
+            event.stopPropagation();
+            setConfirm(true);
+          }}>
           <AntDesign name="delete" size={18} color={COLORS.error} />
         </TouchableOpacity>
       )}
@@ -103,9 +130,9 @@ const MembreItem = ({todo}: TodoItemProps) => {
         <Dialog.Button label="Annuler" onPress={() => setConfirm(false)} />
         <Dialog.Button
           label="Supprimer"
-          onPress={() => {
-            deletePersonByNumero(todo['partie1'].numeroOrdre);
+          onPress={async () => {
             setConfirm(false);
+            await deletePersonByNumero(todo['partie1'].numeroOrdre);
           }}
         />
       </Dialog.Container>

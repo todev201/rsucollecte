@@ -1,6 +1,7 @@
 //import liraries
 import React, { Component, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Alert,ScrollView, FlatList, TouchableOpacity, Button, PermissionsAndroid } from 'react-native';
+import { View, Text, StyleSheet, Alert,ScrollView, FlatList, TouchableOpacity, Button, PermissionsAndroid, Modal } from 'react-native';
+import Clipboard from '@react-native-clipboard/clipboard';
 import { fonts } from '../fonts';
 import useAuth from '../utilities/hook/useAuth';
 import AntDesign from 'react-native-vector-icons/AntDesign';
@@ -22,6 +23,7 @@ import {
 } from '../utilities/utilities';
 import {
   buildSystematicCollectionPayloadFromRealm,
+  createSystematicCollectionContractTemplate,
   SystematicPayloadBuildError,
   validateSystematicCollectionPayload,
 } from '../utilities/systematicCollectionPayload';
@@ -72,6 +74,8 @@ const auth=useAuth()
 const [chargement, setChargement] = useState(false);
 const [btn, setBtn] = useState(false);
 const [formState, setFormState] = useState<any>({});
+const [systematicPayloadPreview, setSystematicPayloadPreview] = useState('');
+const [systematicPayloadPreviewErrors, setSystematicPayloadPreviewErrors] = useState<string[]>([]);
 const[zoneResidence,setZoneResidence]=useState('')
 const[typeLogementBatimenePrincipal,setTypeLogementBatimentPrincipal]=useState('')
 const[principalSourceEauSaisonPluvieuse,setPrincipalSourceEauSaisonPluvieuse]=useState('')
@@ -1414,6 +1418,9 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
       localConcessionId?: string;
     }) => {
       if (!__DEV__) return;
+      const contractTemplate = createSystematicCollectionContractTemplate();
+      setSystematicPayloadPreview(JSON.stringify(contractTemplate, null, 2));
+      setSystematicPayloadPreviewErrors([]);
       let realm: Realm | undefined;
       try {
         const currentHousehold = auth?.menageCourant;
@@ -1433,11 +1440,16 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
           path: 'rsucollecte.realm',
           encryptionKey: new Uint8Array(key),
         });
+        const previewIssues: string[] = [];
         const payload: any = buildSystematicCollectionPayloadFromRealm(realm, {
           localHouseholdId: localHouseholdId || undefined,
           localConcessionId: localConcessionId || undefined,
-        });
+        }, {preview: true, previewIssues});
         const validation = validateSystematicCollectionPayload(payload);
+        const inspectionErrors = Array.from(new Set([
+          ...previewIssues,
+          ...validation.errors,
+        ]));
         const scenario = payload.finAnticipee?.motif || 'COLLECTE_NORMALE';
         const summary = {
           scenario,
@@ -1445,46 +1457,33 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
           localConcessionId: payload.concession?.localConcessionId || null,
           versionContrat: payload.versionContrat,
           valid: validation.valid,
-          errorsLength: validation.errors.length,
-          errors: validation.valid ? [] : validation.errors,
+          errorsLength: inspectionErrors.length,
+          errors: inspectionErrors,
           membres: payload.membres?.length || 0,
           sectionsPresentes: payload.sections !== null,
           calculsPresents: payload.calculs !== null,
         };
 
-        const inspectionPayload = JSON.parse(JSON.stringify(payload));
-        if (inspectionPayload.controle?.qrcode) inspectionPayload.controle.qrcode = '[MASQUÉ]';
-        if (inspectionPayload.controle?.repondant?.nomPrenom) {
-          inspectionPayload.controle.repondant.nomPrenom = '[MASQUÉ]';
-        }
-        if (inspectionPayload.sections?.generalitesMenage?.observation) {
-          inspectionPayload.sections.generalitesMenage.observation = '[MASQUÉE]';
-        }
-        inspectionPayload.membres?.forEach((member: any) => {
-          const identity = member.identificationDemographie;
-          if (identity) {
-            ['nom', 'prenom', 'surnom', 'telephone', 'telephoneRessource'].forEach(field => {
-              if (identity[field]) identity[field] = '[MASQUÉ]';
-            });
-          }
-          const documents = member.identifiantsDocuments;
-          if (documents?.referenceDocIdentite) documents.referenceDocIdentite = '[MASQUÉE]';
-          if (member.photo) member.photo = '[PHOTO MASQUÉE]';
-        });
-
+        const inspectionJson = JSON.stringify(payload, null, 2);
         console.info('[SYSTEMATIQUE V1] Résumé inspection', summary);
-        console.info('[SYSTEMATIQUE V1] Payload anonymisé', JSON.stringify(inspectionPayload, null, 2));
-        if (!validation.valid) console.error('[SYSTEMATIQUE V1] Validation échouée', validation.errors);
+        console.info('[SYSTEMATIQUE V1] Payload complet', inspectionJson);
+        setSystematicPayloadPreview(inspectionJson);
+        setSystematicPayloadPreviewErrors(inspectionErrors);
+        if (inspectionErrors.length > 0) console.error('[SYSTEMATIQUE V1] Validation échouée', inspectionErrors);
         Alert.alert(
-          validation.valid ? 'Payload systématique valide' : 'Payload systématique invalide',
-          `${scenario}\nVersion : ${payload.versionContrat}\nErreurs : ${validation.errors.length}\nConsultez la console de développement pour le JSON anonymisé.`,
+          'Contrat mobile complet affiché',
+          `${scenario}\nVersion : ${payload.versionContrat}\nAnomalies des données courantes : ${inspectionErrors.length}`,
         );
       } catch (error: any) {
         const buildErrors = error instanceof SystematicPayloadBuildError
           ? error.errors
           : [String(error?.message || error)];
+        setSystematicPayloadPreviewErrors(buildErrors);
         console.error('[SYSTEMATIQUE V1] Construction impossible', buildErrors);
-        Alert.alert('SystematicPayloadBuildError', buildErrors.join('\n'));
+        Alert.alert(
+          'Contrat complet affiché',
+          `Le modèle du contrat reste consultable. Les données courantes contiennent ${buildErrors.length} anomalie(s).`,
+        );
       } finally {
         realm?.close();
       }
@@ -2087,6 +2086,58 @@ setSatisfactionBesionSante(jsonFinal.serviceSociauDeBase.satisfactionBesionSante
               </TouchableOpacity>
             </View>
           ) : null}
+
+          <Modal
+            animationType="slide"
+            transparent
+            visible={Boolean(systematicPayloadPreview)}
+            onRequestClose={() => setSystematicPayloadPreview('')}>
+            <View style={styles.payloadModalBackdrop}>
+              <View style={styles.payloadModalCard}>
+                <Text style={styles.payloadModalTitle}>Contrat mobile systématique V1</Text>
+                <Text style={styles.payloadModalHint}>
+                  Aperçu complet des données Realm : toutes les propriétés du contrat sont affichées et les valeurs indisponibles restent à null.
+                </Text>
+                {systematicPayloadPreviewErrors.length > 0 ? (
+                  <View style={styles.payloadErrorsBox}>
+                    <Text style={styles.payloadErrorsTitle}>
+                      Anomalies des données collectées ({systematicPayloadPreviewErrors.length})
+                    </Text>
+                    {systematicPayloadPreviewErrors.map((message, index) => (
+                      <Text key={`${index}-${message}`} style={styles.payloadErrorText}>
+                        • {message}
+                      </Text>
+                    ))}
+                  </View>
+                ) : null}
+                <ScrollView style={styles.payloadJsonContainer}>
+                  <Text selectable style={styles.payloadJsonText}>
+                    {systematicPayloadPreview}
+                  </Text>
+                </ScrollView>
+                <View style={styles.payloadModalActions}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Copier le contrat JSON"
+                    style={styles.payloadCopyButton}
+                    onPress={() => {
+                      Clipboard.setString(systematicPayloadPreview);
+                      Alert.alert('Contrat copié', 'Le JSON complet a été copié.');
+                    }}>
+                    <AntDesign name="copy1" size={17} color="#ffffff" />
+                    <Text style={styles.payloadActionText}>Copier</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Fermer l'aperçu du contrat"
+                    style={styles.payloadCloseButton}
+                    onPress={() => setSystematicPayloadPreview('')}>
+                    <Text style={styles.payloadCloseText}>Fermer</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
              
           <View style={{justifyContent:'center',alignItems:'center',flexDirection:'row'}}>
     
@@ -2508,6 +2559,96 @@ const styles = StyleSheet.create({
         fontFamily: fonts.SemiBold,
         fontSize: 15,
         marginLeft: 8,
+    },
+    payloadModalBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(15,23,42,0.65)',
+        justifyContent: 'center',
+        padding: 16,
+    },
+    payloadModalCard: {
+        maxHeight: '88%',
+        backgroundColor: '#ffffff',
+        borderRadius: 16,
+        padding: 16,
+    },
+    payloadModalTitle: {
+        color: '#0f172a',
+        fontFamily: fonts.Bold,
+        fontSize: 18,
+    },
+    payloadModalHint: {
+        color: '#64748b',
+        fontFamily: fonts.Regular,
+        fontSize: 13,
+        marginTop: 4,
+        marginBottom: 12,
+    },
+    payloadJsonContainer: {
+        backgroundColor: '#0f172a',
+        borderRadius: 10,
+        padding: 12,
+    },
+    payloadErrorsBox: {
+        maxHeight: 130,
+        backgroundColor: '#fff7ed',
+        borderColor: '#fdba74',
+        borderWidth: 1,
+        borderRadius: 10,
+        padding: 10,
+        marginBottom: 10,
+    },
+    payloadErrorsTitle: {
+        color: '#9a3412',
+        fontFamily: fonts.SemiBold,
+        fontSize: 13,
+        marginBottom: 4,
+    },
+    payloadErrorText: {
+        color: '#9a3412',
+        fontFamily: fonts.Regular,
+        fontSize: 12,
+        lineHeight: 17,
+    },
+    payloadJsonText: {
+        color: '#e2e8f0',
+        fontFamily: 'monospace',
+        fontSize: 12,
+        lineHeight: 18,
+    },
+    payloadModalActions: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        marginTop: 14,
+    },
+    payloadCopyButton: {
+        minHeight: 44,
+        borderRadius: 22,
+        paddingHorizontal: 16,
+        backgroundColor: '#2457c5',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    payloadActionText: {
+        color: '#ffffff',
+        fontFamily: fonts.SemiBold,
+        fontSize: 14,
+        marginLeft: 7,
+    },
+    payloadCloseButton: {
+        minHeight: 44,
+        borderRadius: 22,
+        paddingHorizontal: 16,
+        marginLeft: 8,
+        backgroundColor: '#edf3ff',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    payloadCloseText: {
+        color: '#2457c5',
+        fontFamily: fonts.SemiBold,
+        fontSize: 14,
     },
 
     head: {

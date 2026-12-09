@@ -80,7 +80,7 @@ const estNumerique=(chaine:any)=> {
      // console.log("ageeeee ",ageAnnees)
 
       const nbMois=(ageAnnees*12)
-      const moisAroudi=nbMois
+      const moisAroudi=Math.floor(nbMois)
       const ageAnnees2:any =ageAnnees
 
       //const moisAroudi=Math.round(Number(nbMois))

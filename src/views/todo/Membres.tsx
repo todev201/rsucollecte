@@ -179,7 +179,7 @@ const ListMembre = ({navigation}) => {
                   .toLowerCase()
                   .includes(field.toLowerCase()),
           )}
-          renderItem={({item}) => <MembreItem todo={item} />}
+          renderItem={({item}) => <MembreItem todo={item} onDeleted={reload} />}
           keyExtractor={(_, i) => i.toString()}
           ListEmptyComponent={
             <View style={styles.emptyBox}>

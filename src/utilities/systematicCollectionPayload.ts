@@ -2,6 +2,135 @@ import {validateHouseholdMembersData} from './householdMembers';
 
 export const SYSTEMATIC_CONTRACT_VERSION = 'collecte-systematique-1.0' as const;
 
+const nullFields = (fields: string[]) =>
+  Object.fromEntries(fields.map(field => [field, null]));
+
+/**
+ * Documentation template only. It is never sent to the backend.
+ * Every contract property is present even when no collection value exists.
+ */
+export const createSystematicCollectionContractTemplate = () => ({
+  versionContrat: SYSTEMATIC_CONTRACT_VERSION,
+  finAnticipee: {motif: null, etapeArret: null},
+  territoire: nullFields([
+    'idZdc', 'numeroZdc', 'numeroZc', 'codeLocalite', 'nomLocalite',
+    'codeCommune', 'nomCommune', 'codeProvince', 'nomProvince', 'codeRegion',
+    'nomRegion', 'milieu', 'quartier', 'zoneDenombrement',
+  ]),
+  concession: nullFields([
+    'localConcessionId', 'numeroConcession', 'statutHabitation',
+    'situationGeographique',
+  ]),
+  menage: {
+    ...nullFields([
+      'localHouseholdId', 'numeroMenage', 'numeroEnregistrement', 'typeMenage',
+      'statutMenage', 'regionProvenanceMenage', 'provinceProvenanceMenage',
+      'communeProvenanceMenage', 'localiteProvenanceMenage', 'paysOrigineMenage',
+    ]),
+    coordonneesGps: nullFields(['longitude', 'latitude', 'precision']),
+  },
+  controle: {
+    debut: nullFields(['date', 'heure']),
+    fin: nullFields(['date', 'heure']),
+    duree: null,
+    qrcode: null,
+    repondant: nullFields(['nomPrenom', 'lienAvecChefMenage']),
+    enqueteur: nullFields(['code', 'nom', 'prenom']),
+    controleur: nullFields(['code', 'nom', 'prenom', 'contact']),
+    superviseur: null,
+  },
+  membres: [{
+    numeroOrdre: null,
+    identificationDemographie: nullFields([
+      'nom', 'prenom', 'surnom', 'sexe', 'dateNaissance', 'age', 'ageEnMois',
+      'telephone', 'telephoneRessource', 'presence', 'vieContinue',
+      'intentionRester', 'acteNaissance', 'possedePermis',
+    ]),
+    identifiantsDocuments: nullFields([
+      'possedeWuri', 'possederJustificatifWuri', 'listeDocIdentite',
+      'typeDocIdentite', 'referenceDocIdentite', 'lieuDoc', 'dateDoc',
+      'justificationActCnib',
+    ]),
+    menageEtStatut: nullFields([
+      'lienParenteAvecChefMenage', 'repondant', 'statut', 'etatMatrimonial',
+      'terrain',
+    ]),
+    provenance: nullFields([
+      'regionProvenance', 'provinceProvenance', 'communeProvenance',
+      'localiteProvenance', 'paysOrigineRefugie',
+    ]),
+    filiationProtection: nullFields([
+      'statutPereBiologique', 'statutMereBiologique', 'numeroOrdreMere',
+      'numeroOrdreResponsable',
+    ]),
+    education: nullFields([
+      'lire', 'frequenteAnneeEnCours', 'plusHauteClasseAchevee',
+    ]),
+    travail: nullFields([
+      'travail', 'categorieSocioPro', 'autreCategorieProfessionnelle',
+      'brancheActivite', 'serviceOuProduitEmployeur',
+    ]),
+    sante: nullFields([
+      'handicap', 'maladieChronique', 'listeMaladieChronique',
+    ]),
+    photo: null,
+  }],
+  sections: {
+    logementEauAssainissement: nullFields([
+      'zoneResidence', 'typeLogementBatimentPrincipal',
+      'principalSourceEauSaisonSeche', 'principalSourceEauSaisonPluvieuse',
+      'accesEauPotableSaisonSeche', 'accesEauPotableSaisonPluvieuse', 'ordure',
+      'natureMurBatimentPrincipal', 'natureToitureBatimentPrincipal', 'natureSol',
+      'principalModeEclairage', 'typeAisance', 'statutOccupationLogement',
+      'sourceEnergieCuisine', 'nombrePiecesLogement',
+    ]),
+    moyensExistence: {
+      ...nullFields([
+        'superficieTerrePossedee', 'superficieExploitee', 'superficieVivriere',
+        'superficieRente', 'nombreRepasJour', 'aideRecue', 'origineAide',
+      ]),
+      elevage: nullFields([
+        'possedeAnimaux', 'camelins', 'bovins', 'caprins', 'ovins', 'asins',
+        'porcins', 'equins', 'volailles', 'autres', 'moutons', 'vaches',
+      ]),
+    },
+    possessionBiens: {
+      biensProductifs: nullFields([
+        'tracteur', 'pulverisateur', 'multiculteur', 'charrette', 'charrue',
+        'houeAsineEtoile', 'animauxTrait', 'semoir', 'groupeMotoPompe',
+        'pompeManuelle', 'petitEquipementAgricole', 'panneauxSolaires',
+        'brouette', 'poussePousse', 'camionnette', 'tricycleUtilitaire',
+        'refrigerateurCongelateur', 'machineCoudre', 'machineLaver',
+      ]),
+      biensNonProductifs: nullFields([
+        'automobile', 'moto', 'velo', 'television', 'posteRadio', 'climatiseur',
+        'telephoneMobile', 'cuisiniere', 'foyerAmeliore', 'matelas', 'decodeur',
+        'plaqueSolaire', 'ventilateurBrasseur', 'microOnde',
+        'possedeOrdinateur',
+      ]),
+    },
+    servicesSociaux: nullFields([
+      'satisfactionBesoinEducation', 'raisonsEducation',
+      'satisfactionBesoinSante', 'raisonsSante', 'premierRecoursEnfants',
+      'premierRecoursMembre', 'assuranceMaladie', 'mutuelleSante',
+      'nomMutuelleSante',
+    ]),
+    generalitesMenage: {observation: null},
+  },
+  calculs: nullFields([
+    's5q9NombreAnimaux', 's6q1_21NombreBiensProductifs',
+    's6q2_14NombreBiensNonProductifs', 's8q1NombrePersonnesTravaillant',
+    's8q2_1MoinsDe5Ans', 's8q2_2De5A14Ans', 's8q2_3De15A17Ans',
+    's8q2_4DixHuitAnsEtPlus', 's8q2_5De0A14Ans',
+    's8q3_2TailleCollecte',
+  ]),
+  metadonneesCollecte: {
+    origine: 'MOBILE',
+    modeCollecte: 'SYSTEMATIQUE',
+    statutPayload: 'TERMINE',
+  },
+});
+
 const FORBIDDEN_PROPERTIES = new Set([
   'version', 'codeMenage', 'tailleMenagePi', 'coupon', 'numeroCoupon',
   'password', 'username', 'nomChefPre', 'prenomChefPre', 'telephoneChefPre',
@@ -12,6 +141,7 @@ const FORBIDDEN_PROPERTIES = new Set([
 ]);
 
 type AnyRecord = Record<string, any>;
+let activePreviewIssues: string[] | null = null;
 
 export type SystematicPayloadSnapshot = {
   household: AnyRecord | null;
@@ -48,20 +178,27 @@ export class SystematicPayloadBuildError extends Error {
 const text = (value: unknown) => value === null || value === undefined ? '' : String(value).trim();
 const nullableText = (value: unknown) => text(value) || null;
 const codeIs = (value: unknown, code: string) => text(value).startsWith(`${code}#`);
+const previewNullOrThrow = (message: string): any => {
+  if (activePreviewIssues) {
+    activePreviewIssues.push(message);
+    return null;
+  }
+  throw new SystematicPayloadBuildError(message);
+};
 
 export const toInteger = (value: unknown, path: string): number => {
   const raw = text(value);
-  if (!/^-?\d+$/.test(raw)) throw new SystematicPayloadBuildError(`${path} doit être un entier.`);
+  if (!/^-?\d+$/.test(raw)) return previewNullOrThrow(`${path} doit être un entier.`);
   const parsed = Number(raw);
-  if (!Number.isSafeInteger(parsed)) throw new SystematicPayloadBuildError(`${path} doit être un entier sûr.`);
+  if (!Number.isSafeInteger(parsed)) return previewNullOrThrow(`${path} doit être un entier sûr.`);
   return parsed;
 };
 
 export const toNumber = (value: unknown, path: string): number => {
   const raw = text(value).replace(',', '.');
-  if (!raw) throw new SystematicPayloadBuildError(`${path} est obligatoire.`);
+  if (!raw) return previewNullOrThrow(`${path} est obligatoire.`);
   const parsed = Number(raw);
-  if (!Number.isFinite(parsed)) throw new SystematicPayloadBuildError(`${path} doit être numérique.`);
+  if (!Number.isFinite(parsed)) return previewNullOrThrow(`${path} doit être numérique.`);
   return parsed;
 };
 
@@ -72,14 +209,22 @@ export const toNullableNumber = (value: unknown, path: string): number | null =>
 
 const requiredText = (value: unknown, path: string) => {
   const result = text(value);
-  if (!result) throw new SystematicPayloadBuildError(`${path} est obligatoire.`);
+  if (!result) return previewNullOrThrow(`${path} est obligatoire.`);
   return result;
 };
 
 const nonNegativeInteger = (value: unknown, path: string) => {
   const result = toInteger(value, path);
-  if (result < 0) throw new SystematicPayloadBuildError(`${path} doit être positif ou nul.`);
+  if (result === null) return null;
+  if (result < 0) return previewNullOrThrow(`${path} doit être positif ou nul.`);
   return result;
+};
+
+const nonNegativeWholeMonths = (value: unknown, path: string) => {
+  const result = toNumber(value, path);
+  if (result === null) return null;
+  if (result < 0) return previewNullOrThrow(`${path} doit être positif ou nul.`);
+  return Math.floor(result);
 };
 
 const isoDate = (value: unknown) => {
@@ -144,21 +289,22 @@ const buildHousehold = (household: AnyRecord, section1: AnyRecord) => {
 
 const buildControl = (snapshot: SystematicPayloadSnapshot, partial: boolean) => {
   const {start, end, section2} = snapshot;
-  if (!start) throw new SystematicPayloadBuildError('controle.debut est obligatoire.');
+  if (!start && !partial) throw new SystematicPayloadBuildError('controle.debut est obligatoire.');
+  const startData = start || {};
   const control: AnyRecord = {
     debut: {
-      date: requiredText(start.date, 'controle.debut.date'),
-      heure: requiredText(start.heure, 'controle.debut.heure'),
+      date: requiredText(startData.date, 'controle.debut.date'),
+      heure: requiredText(startData.heure, 'controle.debut.heure'),
     },
     fin: end ? {
       date: requiredText(end.date, 'controle.fin.date'),
       heure: requiredText(end.heure, 'controle.fin.heure'),
     } : null,
     duree: end ? requiredText(end.duree, 'controle.duree') : null,
-    qrcode: nullableText(start.qrcode),
+    qrcode: nullableText(startData.qrcode),
     repondant: {
-      nomPrenom: requiredText(start.nomPrenomRepondant, 'controle.repondant.nomPrenom'),
-      lienAvecChefMenage: requiredText(start.lienRepondantAvecLeCm, 'controle.repondant.lienAvecChefMenage'),
+      nomPrenom: requiredText(startData.nomPrenomRepondant, 'controle.repondant.nomPrenom'),
+      lienAvecChefMenage: requiredText(startData.lienRepondantAvecLeCm, 'controle.repondant.lienAvecChefMenage'),
     },
     enqueteur: section2 ? {
       code: nullableText(section2.codeEnqueteur), nom: nullableText(section2.nomEnqueteur),
@@ -196,7 +342,7 @@ const buildMember = (member: any) => {
       nom: requiredText(p1.nom, 'membres[].nom'), prenom: requiredText(p1.prenom, 'membres[].prenom'),
       surnom: nullableText(p1.surnom), sexe: requiredText(p1.sexe, 'membres[].sexe'),
       dateNaissance: isoDate(p1.dateNaissance), age,
-      ageEnMois: nonNegativeInteger(p1.ageEnMois, 'membres[].ageEnMois'),
+      ageEnMois: nonNegativeWholeMonths(p1.ageEnMois, 'membres[].ageEnMois'),
       telephone: nullableText(p1.telephone), telephoneRessource: nullableText(p1.telephoneRessource),
       presence: requiredText(p1.presence, 'membres[].presence'),
       vieContinue: requiredText(p1.vieContinue, 'membres[].vieContinue'),
@@ -262,14 +408,14 @@ const assetIntegers = (source: AnyRecord, mapping: Record<string, string>, prefi
     [target, nonNegativeInteger(source[origin], `${prefix}.${target}`)],
   ));
 
-const buildSections = (snapshot: SystematicPayloadSnapshot) => {
-  const s4 = snapshot.section4;
-  const s51 = snapshot.section5Part1;
-  const s52 = snapshot.section5Part2;
-  const s61 = snapshot.section6Part1;
-  const s62 = snapshot.section6Part2;
-  const s7 = snapshot.section7;
-  const s8 = snapshot.section8;
+const buildSections = (snapshot: SystematicPayloadSnapshot, preview = false) => {
+  const s4 = snapshot.section4 || (preview ? {} : null);
+  const s51 = snapshot.section5Part1 || (preview ? {} : null);
+  const s52 = snapshot.section5Part2 || (preview ? {} : null);
+  const s61 = snapshot.section6Part1 || (preview ? {} : null);
+  const s62 = snapshot.section6Part2 || (preview ? {} : null);
+  const s7 = snapshot.section7 || (preview ? {} : null);
+  const s8 = snapshot.section8 || (preview ? {} : null);
   if (!s4 || !s51 || !s52 || !s61 || !s62 || !s7 || !s8) {
     throw new SystematicPayloadBuildError('Toutes les sections 4 à 8 sont obligatoires pour une collecte normale.');
   }
@@ -319,12 +465,18 @@ const buildSections = (snapshot: SystematicPayloadSnapshot) => {
         tricycleUtilitaire:'tricyleUtilitaire', refrigerateurCongelateur:'refrigerateurCongelateur',
         machineCoudre:'machineCoudre', machineLaver:'machineALaver',
       }, 'sections.possessionBiens.biensProductifs'),
-      biensNonProductifs: assetIntegers(s62, {
+      biensNonProductifs: {
+        ...assetIntegers(s62, {
         automobile:'auto', moto:'moto', velo:'velo', television:'television', posteRadio:'posteRadio',
         climatiseur:'climatiseur', telephoneMobile:'telephoneMobil', cuisiniere:'cuisiniere', foyerAmeliore:'foyerAmeliore',
         matelas:'matelas', decodeur:'decodeur', plaqueSolaire:'plaqueSolaire', ventilateurBrasseur:'ventilateurBrasseur',
-        microOnde:'microOnde', possedeOrdinateur:'possedeOrdi',
-      }, 'sections.possessionBiens.biensNonProductifs'),
+        microOnde:'microOnde',
+        }, 'sections.possessionBiens.biensNonProductifs'),
+        possedeOrdinateur: requiredText(
+          s62.possedeOrdi,
+          'sections.possessionBiens.biensNonProductifs.possedeOrdinateur',
+        ),
+      },
     },
     servicesSociaux: {
       satisfactionBesoinEducation: requiredText(s7.satisfactionBesionEducation, 'sections.servicesSociaux.satisfactionBesoinEducation'),
@@ -341,11 +493,11 @@ const buildSections = (snapshot: SystematicPayloadSnapshot) => {
   };
 };
 
-const buildCalculations = (snapshot: SystematicPayloadSnapshot) => {
-  const s52 = snapshot.section5Part2!;
-  const s61 = snapshot.section6Part1!;
-  const s62 = snapshot.section6Part2!;
-  const s8 = snapshot.section8!;
+const buildCalculations = (snapshot: SystematicPayloadSnapshot, preview = false) => {
+  const s52 = snapshot.section5Part2 || (preview ? {} : null)!;
+  const s61 = snapshot.section6Part1 || (preview ? {} : null)!;
+  const s62 = snapshot.section6Part2 || (preview ? {} : null)!;
+  const s8 = snapshot.section8 || (preview ? {} : null)!;
   return {
     s5q9NombreAnimaux: nonNegativeInteger(s52.nbAnimaux, 'calculs.s5q9NombreAnimaux'),
     s6q1_21NombreBiensProductifs: nonNegativeInteger(s61.bienPro, 'calculs.s6q1_21NombreBiensProductifs'),
@@ -358,6 +510,21 @@ const buildCalculations = (snapshot: SystematicPayloadSnapshot) => {
     s8q2_5De0A14Ans: nonNegativeInteger(s8.mineur, 'calculs.s8q2_5De0A14Ans'),
     s8q3_2TailleCollecte: nonNegativeInteger(s8.tailleCollecte, 'calculs.s8q3_2TailleCollecte'),
   };
+};
+
+const buildPreviewMembers = (snapshot: SystematicPayloadSnapshot) => {
+  const detailsByOrder = new Map(
+    (snapshot.section3Part2 || []).map(member => [String(member.numeroOrdre ?? ''), member]),
+  );
+  return (snapshot.section3Part1 || []).map(member => {
+    const numeroOrdre = String(member.numeroOrdre ?? '');
+    return {
+      numeroOrdre,
+      age: Number(member.age),
+      partie1: member,
+      partie2: detailsByOrder.get(numeroOrdre) || {},
+    };
+  });
 };
 
 export const validateSystematicCollectionPayload = (payload: AnyRecord): PayloadValidation => {
@@ -424,8 +591,20 @@ export const validateSystematicCollectionPayload = (payload: AnyRecord): Payload
   return {valid: errors.length === 0, errors};
 };
 
-export const buildSystematicCollectionPayload = (snapshot: SystematicPayloadSnapshot) => {
-  if (!snapshot.completed) throw new SystematicPayloadBuildError('Le parcours métier n’est pas terminé.');
+export type SystematicPayloadBuildOptions = {
+  /** Development-only contract preview. Sending must always use the strict default. */
+  preview?: boolean;
+  /** Receives conversion and mandatory-field issues without adding them to the JSON contract. */
+  previewIssues?: string[];
+};
+
+const buildSystematicCollectionPayloadInternal = (
+  snapshot: SystematicPayloadSnapshot,
+  options: SystematicPayloadBuildOptions = {},
+) => {
+  if (!snapshot.completed && !options.preview) {
+    throw new SystematicPayloadBuildError('Le parcours métier n’est pas terminé.');
+  }
   const territoire = buildTerritory(snapshot);
   const concession = buildConcession(snapshot.concession);
   const metadata = {origine: 'MOBILE', modeCollecte: 'SYSTEMATIQUE', statutPayload: 'TERMINE'};
@@ -438,11 +617,13 @@ export const buildSystematicCollectionPayload = (snapshot: SystematicPayloadSnap
       calculs: null, metadonneesCollecte: metadata,
     };
     const validation = validateSystematicCollectionPayload(payload);
-    if (!validation.valid) throw new SystematicPayloadBuildError(validation.errors);
+    if (!validation.valid && !options.preview) throw new SystematicPayloadBuildError(validation.errors);
     return payload;
   }
-  if (!snapshot.household || !snapshot.section1) throw new SystematicPayloadBuildError('Ménage et Section 1 obligatoires.');
-  const menage = buildHousehold(snapshot.household, snapshot.section1);
+  if ((!snapshot.household || !snapshot.section1) && !options.preview) {
+    throw new SystematicPayloadBuildError('Ménage et Section 1 obligatoires.');
+  }
+  const menage = buildHousehold(snapshot.household || {}, snapshot.section1 || {});
   const collective = codeIs(menage.typeMenage, '2');
   if (collective) {
     const payload = {
@@ -452,22 +633,38 @@ export const buildSystematicCollectionPayload = (snapshot: SystematicPayloadSnap
       sections: null, calculs: null, metadonneesCollecte: metadata,
     };
     const validation = validateSystematicCollectionPayload(payload);
-    if (!validation.valid) throw new SystematicPayloadBuildError(validation.errors);
+    if (!validation.valid && !options.preview) throw new SystematicPayloadBuildError(validation.errors);
     return payload;
   }
 
   const memberValidation = validateHouseholdMembersData(snapshot.section3Part1 || [], snapshot.section3Part2 || []);
-  if (!memberValidation.valid) throw new SystematicPayloadBuildError(memberValidation.errors);
-  const membres = memberValidation.members.map(buildMember);
+  if (!memberValidation.valid && !options.preview) throw new SystematicPayloadBuildError(memberValidation.errors);
+  if (options.preview) options.previewIssues?.push(...memberValidation.errors);
+  const memberSources = options.preview ? buildPreviewMembers(snapshot) : memberValidation.members;
+  const membres = memberSources.map(buildMember);
   const payload = {
     versionContrat: SYSTEMATIC_CONTRACT_VERSION, finAnticipee: null,
-    territoire, concession, menage, controle: buildControl(snapshot, false), membres,
-    sections: buildSections(snapshot), calculs: buildCalculations(snapshot),
+    territoire, concession, menage, controle: buildControl(snapshot, Boolean(options.preview)), membres,
+    sections: buildSections(snapshot, Boolean(options.preview)),
+    calculs: buildCalculations(snapshot, Boolean(options.preview)),
     metadonneesCollecte: metadata,
   };
   const validation = validateSystematicCollectionPayload(payload);
-  if (!validation.valid) throw new SystematicPayloadBuildError(validation.errors);
+  if (!validation.valid && !options.preview) throw new SystematicPayloadBuildError(validation.errors);
   return payload;
+};
+
+export const buildSystematicCollectionPayload = (
+  snapshot: SystematicPayloadSnapshot,
+  options: SystematicPayloadBuildOptions = {},
+) => {
+  const previousPreviewIssues = activePreviewIssues;
+  activePreviewIssues = options.preview ? (options.previewIssues || []) : null;
+  try {
+    return buildSystematicCollectionPayloadInternal(snapshot, options);
+  } finally {
+    activePreviewIssues = previousPreviewIssues;
+  }
 };
 
 const plain = (value: any) => value ? JSON.parse(JSON.stringify(value)) : null;
@@ -477,6 +674,7 @@ const first = (realm: any, name: string, householdId: string) =>
 export const buildSystematicCollectionPayloadFromRealm = (
   realm: any,
   ids: {localHouseholdId?: string; localConcessionId?: string},
+  options: SystematicPayloadBuildOptions = {},
 ) => {
   const household = ids.localHouseholdId
     ? plain(realm.objectForPrimaryKey('menages', ids.localHouseholdId)) : null;
@@ -504,5 +702,5 @@ export const buildSystematicCollectionPayloadFromRealm = (
     start: householdId ? first(realm, 'date_debut', householdId) : null,
     end: householdId ? first(realm, 'date_fin', householdId) : null,
   };
-  return buildSystematicCollectionPayload(snapshot);
+  return buildSystematicCollectionPayload(snapshot, options);
 };

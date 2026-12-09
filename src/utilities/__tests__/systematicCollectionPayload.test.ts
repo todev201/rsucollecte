@@ -3,6 +3,7 @@ jest.mock('../utilities', () => ({getRealmKey2: jest.fn()}));
 
 import {
   buildSystematicCollectionPayload,
+  createSystematicCollectionContractTemplate,
   SystematicPayloadBuildError,
   validateSystematicCollectionPayload,
 } from '../systematicCollectionPayload';
@@ -78,6 +79,34 @@ const normalSnapshot = (overrides: Record<string, any> = {}) => ({
 });
 
 describe('systematic collection payload V1', () => {
+  it('exposes a complete backend contract template independently from collected values', () => {
+    const contract:any = createSystematicCollectionContractTemplate();
+    expect(contract.versionContrat).toBe('collecte-systematique-1.0');
+    expect(contract.territoire.codeRegion).toBeNull();
+    expect(contract.menage.coordonneesGps.longitude).toBeNull();
+    expect(contract.membres[0].identificationDemographie.ageEnMois).toBeNull();
+    expect(contract.membres[0].travail.autreCategorieProfessionnelle).toBeNull();
+    expect(contract.sections.logementEauAssainissement.accesEauPotableSaisonSeche).toBeNull();
+    expect(contract.sections.possessionBiens.biensProductifs.tracteur).toBeNull();
+    expect(contract.calculs.s8q3_2TailleCollecte).toBeNull();
+    expect(contract.finAnticipee).toEqual({motif:null, etapeArret:null});
+  });
+
+  it('keeps every property produced by a valid payload in the contract template', () => {
+    const paths = (value:any, prefix = ''):string[] => {
+      if (value === null || typeof value !== 'object') return [prefix];
+      const entries = Array.isArray(value)
+        ? value.map((child:any) => ['[]', child])
+        : Object.entries(value);
+      return [prefix, ...entries.flatMap(([key, child]:any) =>
+        paths(child, prefix ? `${prefix}.${key}` : key),
+      )];
+    };
+    const contractPaths = new Set(paths(createSystematicCollectionContractTemplate()));
+    const payloadPaths = paths(buildSystematicCollectionPayload(normalSnapshot()));
+    expect(payloadPaths.filter(path => !contractPaths.has(path))).toEqual([]);
+  });
+
   it('builds and validates a complete resident collection', () => {
     const payload:any = buildSystematicCollectionPayload(normalSnapshot());
     expect(validateSystematicCollectionPayload(payload)).toEqual({valid:true, errors:[]});
@@ -132,6 +161,39 @@ describe('systematic collection payload V1', () => {
     expect(payload.membres[0].identificationDemographie.age).toBe(36);
     expect(payload.menage.coordonneesGps.longitude).toBe(-1.5);
     expect(payload.sections.moyensExistence.superficieTerrePossedee).toBe(1.5);
+  });
+
+  it('keeps the computer ownership answer as a questionnaire modality', () => {
+    const base:any = normalSnapshot();
+    base.section6Part2 = {...base.section6Part2, possedeOrdi:'1#Oui'};
+    const payload:any = buildSystematicCollectionPayload(base);
+    expect(
+      payload.sections.possessionBiens.biensNonProductifs.possedeOrdinateur,
+    ).toBe('1#Oui');
+  });
+
+  it('normalizes legacy decimal age in months to completed whole months', () => {
+    const base:any = normalSnapshot();
+    base.section3Part1 = [memberPart1({ageEnMois:'432.9'})];
+    expect(
+      (buildSystematicCollectionPayload(base) as any)
+        .membres[0].identificationDemographie.ageEnMois,
+    ).toBe(432);
+  });
+
+  it('keeps the preview readable when age in months and GPS are missing', () => {
+    const base:any = normalSnapshot({completed:false});
+    base.section1 = {...base.section1, longitude:''};
+    base.section3Part1 = [memberPart1({ageEnMois:''})];
+    const issues:string[] = [];
+    const preview:any = buildSystematicCollectionPayload(base, {
+      preview:true,
+      previewIssues:issues,
+    });
+    expect(preview.menage.coordonneesGps.longitude).toBeNull();
+    expect(preview.membres[0].identificationDemographie.ageEnMois).toBeNull();
+    expect(issues.join(' ')).toContain('coordonneesGps.longitude');
+    expect(issues.join(' ')).toContain('ageEnMois');
   });
 
   it('rejects an invalid mandatory numeric conversion', () => {
@@ -206,6 +268,20 @@ describe('systematic collection payload V1', () => {
 
   it('rejects an unfinished normal collection', () => {
     expect(() => buildSystematicCollectionPayload(normalSnapshot({completed:false}))).toThrow('n’est pas terminé');
+  });
+
+  it('allows an explicit contract preview without weakening the strict build', () => {
+    const unfinished = normalSnapshot({completed:false, section2:null});
+    expect(() => buildSystematicCollectionPayload(unfinished)).toThrow();
+    expect(() => buildSystematicCollectionPayload({...unfinished, completed:true})).toThrow(
+      'controle enqueteur/controleur',
+    );
+
+    const preview:any = buildSystematicCollectionPayload(unfinished, {preview:true});
+    expect(preview.versionContrat).toBe('collecte-systematique-1.0');
+    expect(preview.controle.enqueteur).toBeNull();
+    expect(preview.controle.controleur).toBeNull();
+    expect(validateSystematicCollectionPayload(preview)).toEqual({valid:true, errors:[]});
   });
 
   it('rejects a normal collection without complete sections', () => {
