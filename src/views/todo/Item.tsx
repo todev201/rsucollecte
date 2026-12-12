@@ -18,7 +18,7 @@ const TodoItem = ({todo}: TodoItemProps) => {
       activeOpacity={0.75}
       onPress={() => {
         auth?.localiteCouranteEdit(todo);
-        navigation.navigate('Ménages Pré-identifiés');
+        navigation.navigate('Collecte systématique');
       }}>
       {/* Icône localité */}
       <View style={styles.iconBox}>
@@ -28,11 +28,11 @@ const TodoItem = ({todo}: TodoItemProps) => {
       {/* Contenu */}
       <View style={styles.content}>
         <Text style={styles.zdName} numberOfLines={1}>
-          {todo.nomZdc || 'ZD non renseignée'}
+          {todo.libelleLocalite || todo.nomLocalite || 'Localité non renseignée'}
         </Text>
-        <Text style={styles.detailText}>Numéro : {todo.numeroZdc || '—'}</Text>
+        <Text style={styles.detailText}>Code : {todo.codeLocalite || '—'}</Text>
         <Text style={styles.localiteName} numberOfLines={1}>
-          Localité : {todo.libelleLocalite || 'Non renseignée'}
+          Quota : {todo.quota ?? todo.qouta ?? 0}
         </Text>
         <Text style={styles.detailText} numberOfLines={1}>
           Région : {todo.nomRegion || 'Non renseignée'}

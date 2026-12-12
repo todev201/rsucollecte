@@ -13,8 +13,8 @@ let authorization =
 //const token=`Basic ${btoa(''+':'+'')}`
 //http://196.13.207.88/api/authenticate
 const AXIOS_INSTANCE = axios.create({
-  //baseURL: 'https://196.13.207.88/',
-  baseURL: "https://sig.rsu.gov.bf/",
+  baseURL: 'http://192.168.10.201:8080/',
+  //baseURL: "https://sig.rsu.gov.bf/",
   timeout: 180000,
   headers: { "X-Custom-Header": "foobar", "Content-Type": "application/json" },
 });

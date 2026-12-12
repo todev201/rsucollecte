@@ -12,13 +12,16 @@ import {
   StatusBar,
 } from 'react-native';
 import {CountdownCircleTimer} from 'react-native-countdown-circle-timer';
+import Realm from 'realm';
 import {LOGO} from '../images';
 import useAuth from '../utilities/hook/useAuth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AXIOS_INSTANCE from '../api/Instance';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
-import {getRealmKey2, replaceZoneAssignments} from '../utilities/utilities';
+import {getRealmKey2, replaceSystematicLocalities} from '../utilities/utilities';
+import {SYSTEMATIC_COLLECTOR_DATA_ENDPOINT} from '../api/endpoints';
+import {hasUsableLocalityAssignments, isSystematicPassage} from '../utilities/systematicAssignments';
 import {COLORS, FONTS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY} from '../theme';
 
 const HomeView = ({navigation}) => {
@@ -310,7 +313,7 @@ const HomeView = ({navigation}) => {
       let response2 = null;
       try {
         response2 = await AXIOS_INSTANCE.post(
-          'services/ciblagegeo/api/charger-donnees-denombrement',
+          SYSTEMATIC_COLLECTOR_DATA_ENDPOINT,
           {login: formAuth.username, password: formAuth.password},
           {headers: {'Content-Type': 'application/json'}},
         );
@@ -330,10 +333,48 @@ const HomeView = ({navigation}) => {
       }
       if (response2 && response2.status === 200) {
         const donnees = response2.data || {};
-        const zones = Array.isArray(donnees.zonesDecoupage)
-          ? donnees.zonesDecoupage
-          : [];
-        const localites = await replaceZoneAssignments(zones);
+        if (!isSystematicPassage(donnees.typePassage)) {
+          setLoadIng3(false);
+          Alert.alert('Accès refusé', 'Le passage affecté doit être SYSTEMATIQUE.');
+          return;
+        }
+        if (!hasUsableLocalityAssignments(donnees.localites)) {
+          setLoadIng3(false);
+          Alert.alert('Affectation invalide', 'Aucune localité exploitable n’est affectée à cet enquêteur.');
+          return;
+        }
+        const localites = await replaceSystematicLocalities(donnees.localites);
+        const realmKey: any = await getRealmKey2();
+        const collectorRealm = new Realm({
+          path: 'rsucollecte.realm',
+          encryptionKey: new Uint8Array(realmKey),
+        });
+        try {
+          const collectors: any = collectorRealm.objects('enqueteur');
+          const collector = collectors.filtered(
+            'codeEnqueteur == $0',
+            String(donnees.codeEnqueteur ?? formAuth.username),
+          )[0];
+          if (collector) {
+            collectorRealm.write(() => {
+              collector.numeroEnqueteur = Number.isInteger(donnees.numeroEnqueteur)
+                ? donnees.numeroEnqueteur
+                : null;
+              collector.typePassage = String(donnees.typePassage);
+              collector.dateServer = donnees.dateServer == null
+                ? null
+                : String(donnees.dateServer);
+              collector.nomEnqueteur = String(donnees.nomEnqueteur ?? '');
+              collector.prenomEnqueteur = String(donnees.prenomEnqueteur ?? '');
+              collector.codeControleur = String(donnees.codeControleur ?? '');
+              collector.nomControleur = String(donnees.nomControleur ?? '');
+              collector.prenomControleur = String(donnees.prenomControleur ?? '');
+              collector.contactControleur = String(donnees.contactControleur ?? '');
+            });
+          }
+        } finally {
+          collectorRealm.close();
+        }
         await Promise.all([
           AsyncStorage.setItem('nomEnqueteur', String(donnees.nomEnqueteur ?? '')),
           AsyncStorage.setItem('prenomEnqueteur', String(donnees.prenomEnqueteur ?? '')),

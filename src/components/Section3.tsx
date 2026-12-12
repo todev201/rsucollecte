@@ -19,6 +19,8 @@ import { getRealmKey2 } from '../utilities/utilities';
 import ReactNativeOCR from './ReactOCR';
 import ReactNativeOCRRID from './ReactOCRrid';
 import { useInactivity } from '../../Session';
+import {hasHeadSpouseRelationshipSexConflict} from '../utilities/householdMembers';
+import Realm from 'realm';
 
 
 const dataSexe=[
@@ -425,6 +427,46 @@ const estNumerique=(chaine:any)=> {
 
   const [checked, setChecked] = React.useState('');
   const [checkedPermis, setCheckedPermis] = React.useState('');
+
+  const conflictsWithStoredCoupleSex = async (candidateSex:any): Promise<boolean> => {
+    const key:any = await getRealmKey2();
+    const realm = new Realm({path: 'rsucollecte.realm', encryptionKey: new Uint8Array(key)});
+    try {
+      const householdId = String(auth?.menageCourant?.code ?? '');
+      const currentOrder = String(numeroOrdre || auth?.numeroOdreCourant || '');
+      const part1 = Array.from(realm.objects<any>('section3_1')
+        .filtered('numeroMenage == $0', householdId));
+      const part2 = Array.from(realm.objects<any>('section3_2')
+        .filtered('numeroMenage == $0', householdId));
+
+      if (currentOrder === '1') {
+        return part2
+          .filter(member => String(member.lienParenteAvecChefMenage || '').startsWith('2#'))
+          .some(spouse => {
+            const spousePart1 = part1.find(member =>
+              String(member.numeroOrdre) === String(spouse.numeroOrdre),
+            );
+            return hasHeadSpouseRelationshipSexConflict(
+              candidateSex,
+              spousePart1?.sexe,
+              spouse.lienParenteAvecChefMenage,
+            );
+          });
+      }
+
+      const head = part1.find(member => String(member.numeroOrdre) === '1');
+      const currentDetails = part2.find(member =>
+        String(member.numeroOrdre) === currentOrder,
+      );
+      return hasHeadSpouseRelationshipSexConflict(
+        head?.sexe,
+        candidateSex,
+        currentDetails?.lienParenteAvecChefMenage,
+      );
+    } finally {
+      realm.close();
+    }
+  };
 
 
   const getAgence=async ()=>{
@@ -979,7 +1021,17 @@ save={'key'}
   save={'key'}
     maxHeight={100}
     inputStyles={styles.selectT}
-    setSelected={(value)=>{setSexe(value)}}
+    setSelected={async (value:any)=>{
+      if (await conflictsWithStoredCoupleSex(value)) {
+        customAlert(
+          'Incohérence de sexe',
+          'Le chef de ménage et son conjoint ou sa conjointe doivent être de sexe opposé. Veuillez rectifier le sexe.',
+        )
+        setSexe('')
+        return
+      }
+      setSexe(value)
+    }}
          boxStyles={{borderColor:'#0000ff',borderWidth:2,width:'90%'}}
          dropdownTextStyles={styles.drop}
 

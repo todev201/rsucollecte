@@ -28,9 +28,8 @@ const ListTodo = () => {
     let trucks = todos;
     let filteredName = trucks?.filter((item: any) => {
       if (
-        String(item.nomZdc ?? '').toLowerCase().match(text) ||
-        String(item.numeroZdc ?? '').toLowerCase().match(text) ||
-        String(item.numeroZc ?? '').toLowerCase().match(text) ||
+        String(item.codeLocalite ?? '').toLowerCase().match(text) ||
+        String(item.nomLocalite ?? '').toLowerCase().match(text) ||
         String(item.nomProvince ?? '').toLowerCase().match(text) ||
         String(item.nomRegion ?? '').toLowerCase().match(text) ||
         String(item.libelleLocalite ?? '').toLowerCase().match(text) ||
@@ -60,7 +59,7 @@ const ListTodo = () => {
             setField(text);
           }}
           style={styles.searchInput}
-          placeholder="Rechercher une ZD…"
+          placeholder="Rechercher une localité…"
           placeholderTextColor={COLORS.textMuted}
         />
         {field.length > 0 && (
@@ -79,7 +78,7 @@ const ListTodo = () => {
       {/* Compteur */}
       {!loadIng && (
         <Text style={styles.counter}>
-          {todos?.length || 0} ZD
+          {todos?.length || 0} localité{todos?.length > 1 ? 's' : ''}
         </Text>
       )}
 
@@ -92,7 +91,7 @@ const ListTodo = () => {
         <FlatList
           data={todos}
           renderItem={({item}) => <TodoItem todo={item} />}
-          keyExtractor={(item, i) => String(item.idZdc || `${item.codeLocalite}-${i}`)}
+          keyExtractor={(item, i) => String(item.codeLocalite || i)}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
         />

@@ -12,6 +12,20 @@ const hasValue = (value: unknown) =>
   value !== null && value !== undefined && String(value).trim().length > 0;
 const startsWithCode = (value: unknown, code: string) =>
   String(value ?? '').trim().startsWith(`${code}#`);
+const selectedCode = (value: unknown) => String(value ?? '').trim().split('#')[0];
+export const hasHeadSpouseSexConflict = (
+  headSex: unknown, spouseSex: unknown,
+): boolean => {
+  const headCode = selectedCode(headSex);
+  const spouseCode = selectedCode(spouseSex);
+  return Boolean(headCode && spouseCode && headCode === spouseCode);
+};
+export const hasHeadSpouseRelationshipSexConflict = (
+  headSex: unknown,
+  memberSex: unknown,
+  relationship: unknown,
+): boolean => startsWithCode(relationship, '2') &&
+  hasHeadSpouseSexConflict(headSex, memberSex);
 const isValidPhone = (value: unknown) => {
   const phone = String(value ?? '').replace(/\s/g, '');
   return /^\d{8}$/.test(phone) && phone !== '00000000';
@@ -154,6 +168,19 @@ export const validateHouseholdMembersData = (
   const hasHead = !!head && head.partie2.lienParenteAvecChefMenage === '1#Chef de ménage';
   const representativeCount = householdPart2.filter(member => member.repondant === '1#Oui').length;
   const errors: string[] = [];
+  const headPart1 = householdPart1.find(member => String(member.numeroOrdre) === '1');
+  const spouseSexConflicts = householdPart2
+    .filter(details => startsWithCode(details.lienParenteAvecChefMenage, '2'))
+    .filter(details => {
+      const spouse = householdPart1.find(member =>
+        String(member.numeroOrdre) === String(details.numeroOrdre),
+      );
+      return hasHeadSpouseRelationshipSexConflict(
+        headPart1?.sexe,
+        spouse?.sexe,
+        details.lienParenteAvecChefMenage,
+      );
+    });
   if (householdPart1.length === 0) errors.push('Ajoutez au moins un membre au ménage.');
   if (!hasHead) errors.push('Le membre n° 1 doit exister et être déclaré chef de ménage.');
   if (incompleteMembers.length > 0) {
@@ -161,9 +188,13 @@ export const validateHouseholdMembersData = (
     errors.push(...memberErrors);
   }
   if (representativeCount > 1) errors.push('Un seul représentant du ménage est autorisé.');
+  spouseSexConflicts.forEach(details => {
+    errors.push(`Le conjoint membre ${details.numeroOrdre} doit être de sexe opposé au chef de ménage.`);
+  });
   return {
     valid: householdPart1.length > 0 && hasHead && representativeCount <= 1 &&
-      incompleteMembers.length === 0 && members.length === householdPart1.length,
+      incompleteMembers.length === 0 && members.length === householdPart1.length &&
+      spouseSexConflicts.length === 0,
     memberCount: householdPart1.length, completeMemberCount: members.length, hasHead,
     incompleteMembers, errors, members,
   };

@@ -26,7 +26,7 @@ function App(): JSX.Element {
     const storeSecrets = async () => {
       await saveSecrets(
         "collecte",
-        "DKDV7mVAQk+--n&",
+        "dUseBp",
         "U2FsdGVkX1+4554hfhhf6787htfdtdtyddgcg",
         base64Key
       );

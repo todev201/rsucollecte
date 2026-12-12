@@ -3,12 +3,13 @@ import {ActivityIndicator, Alert, Button, FlatList, Modal, ScrollView, StyleShee
 import {useFocusEffect} from '@react-navigation/native';
 import Realm from 'realm';
 import AntDesign from 'react-native-vector-icons/AntDesign';
+import Geolocation from '@react-native-community/geolocation';
 import useAuth from '../../utilities/hook/useAuth';
 import {generateLocalHouseholdId, getRealmKey2, HOUSEHOLD_LOCAL_STATUSES, HOUSEHOLD_SOURCES} from '../../utilities/utilities';
 import {COLORS, FONTS, RADIUS, SHADOWS, SPACING} from '../../theme';
 import MenageItem from './ItemMenage';
 import {SelectList} from 'react-native-dropdown-select-list';
-import {generateLocalConcessionId, nextDocumentaryNumber} from '../../utilities/householdIdentification';
+import {generateLocalConcessionId, isValidGpsCapture, nextDocumentaryNumber} from '../../utilities/householdIdentification';
 
 const habitationStatuses = [
   {key: '1#Habité', value: 'Habité'},
@@ -25,6 +26,10 @@ const ListMenage = ({navigation}) => {
   const [concessionModalVisible, setConcessionModalVisible] = useState(false);
   const [statutHabitation, setStatutHabitation] = useState('');
   const [situationGeographique, setSituationGeographique] = useState('');
+  const [concessionLongitude, setConcessionLongitude] = useState('');
+  const [concessionLatitude, setConcessionLatitude] = useState('');
+  const [concessionPrecision, setConcessionPrecision] = useState('');
+  const [gpsLoading, setGpsLoading] = useState(false);
   const [pendingLegacyHousehold, setPendingLegacyHousehold] = useState<any>(null);
   const creationLock = useRef(false);
   const [field, setField] = useState('');
@@ -49,26 +54,21 @@ const ListMenage = ({navigation}) => {
     try {
       const key: any = await getRealmKey2();
       realm = new Realm({path: 'rsucollecte.realm', encryptionKey: new Uint8Array(key)});
-      const enqueteCodes = Array.from(realm.objects<any>('menage_enquete')).map(item => item.code);
-      const valideCodes = Array.from(realm.objects<any>('menage_valide')).map(item => item.code);
-      const indisponibles = new Set([...enqueteCodes, ...valideCodes]);
-      const locaux = (idZdc
-        ? Array.from(realm.objects<any>('menages').filtered('idZdc == $0', idZdc).sorted('dateCreation', true))
-        : []).map(item => {
+      const locaux = Array.from(
+        realm.objects<any>('menages')
+          .filtered('codeLocalite == $0', String(codeLocalite))
+          .sorted('dateCreation', true),
+      ).map(item => {
         const plain = JSON.parse(JSON.stringify(item));
         return {...plain, code: plain.localHouseholdId, source: HOUSEHOLD_SOURCES.LOCAL, tailleMenage: plain.tailleMenagePreIdentifiee};
       });
-      const liensServeur = new Set(locaux.map(item => item.serverHouseholdId).filter(Boolean));
-      const preIdentifies = Array.isArray(auth?.localiteCourante?.menagePreIdentifies) ? auth.localiteCourante.menagePreIdentifies : [];
-      const serveur = preIdentifies
-        .filter((item: any) => !indisponibles.has(item.code) && !liensServeur.has(item.code))
-        .map((item: any) => ({...item, source: HOUSEHOLD_SOURCES.SERVEUR}));
-      const resultat = [...locaux, ...serveur];
-      const concessionsZd = idZdc
-        ? Array.from(realm.objects<any>('concessions').filtered('idZdc == $0', idZdc).sorted('numeroConcession'))
-            .map(item => JSON.parse(JSON.stringify(item)))
-        : [];
-      setConcessions(concessionsZd);
+      const resultat = locaux;
+      const concessionsLocalite = Array.from(
+        realm.objects<any>('concessions')
+          .filtered('codeLocalite == $0', String(codeLocalite))
+          .sorted('numeroConcession'),
+      ).map(item => JSON.parse(JSON.stringify(item)));
+      setConcessions(concessionsLocalite);
       setTodos(resultat); setTodos2(resultat);
     } catch (error) {
       console.error('Chargement des ménages impossible', error);
@@ -78,10 +78,49 @@ const ListMenage = ({navigation}) => {
 
   useFocusEffect(useCallback(() => { setLoadIng(true); getMenage(); }, [getMenage]));
 
+  const captureConcessionGps = () => {
+    setGpsLoading(true);
+    Geolocation.getCurrentPosition(
+      position => {
+        setConcessionLongitude(String(position.coords.longitude));
+        setConcessionLatitude(String(position.coords.latitude));
+        setConcessionPrecision(String(position.coords.accuracy));
+        setGpsLoading(false);
+      },
+      error => {
+        setGpsLoading(false);
+        console.error('Capture GPS de la concession impossible', error);
+        Alert.alert(
+          'GPS indisponible',
+          'Activez la localisation, autorisez son utilisation puis reprenez les coordonnees.',
+        );
+      },
+      {enableHighAccuracy: true, timeout: 15000, maximumAge: 1000},
+    );
+  };
+
+  const resetConcessionForm = () => {
+    setStatutHabitation('');
+    setSituationGeographique('');
+    setConcessionLongitude('');
+    setConcessionLatitude('');
+    setConcessionPrecision('');
+    setGpsLoading(false);
+  };
+
+  const openConcessionModal = (legacyHousehold:any = null) => {
+    setPendingLegacyHousehold(legacyHousehold);
+    resetConcessionForm();
+    setConcessionModalVisible(true);
+  };
+
   const createLocalHousehold = async (concession: any) => {
     if (creationLock.current) return;
-    if (!codeLocalite || !idZdc) {
-      Alert.alert('ZD requise', 'Sélectionnez une ZD valide avant de créer un ménage.'); return;
+    const householdIdZdc = String(concession?.idZdc ?? idZdc).trim();
+    const householdCodeLocalite = String(concession?.codeLocalite ?? codeLocalite ?? '').trim();
+    const householdNumeroZdc = String(concession?.numeroZdc ?? numeroZdc).trim();
+    if (!householdCodeLocalite) {
+      Alert.alert('Localité requise', 'Sélectionnez une localité valide avant de créer un ménage.'); return;
     }
     creationLock.current = true;
     setIsCreating(true);
@@ -95,7 +134,11 @@ const ListMenage = ({navigation}) => {
         .map(item => item.numeroMenage);
       const numeroMenage = nextDocumentaryNumber(householdNumbers);
       const menage = {
-        localHouseholdId, codeLocalite, idZdc, numeroZdc, numeroZc,
+        localHouseholdId,
+        codeLocalite: householdCodeLocalite,
+        idZdc: householdIdZdc || null,
+        numeroZdc: householdNumeroZdc,
+        numeroZc,
         source: HOUSEHOLD_SOURCES.LOCAL,
         statutLocal: HOUSEHOLD_LOCAL_STATUSES.BROUILLON, dateCreation: now,
         serverHouseholdId: null,
@@ -130,31 +173,51 @@ const ListMenage = ({navigation}) => {
       Alert.alert('Informations requises', 'Renseignez le statut et la description de la concession.');
       return;
     }
+    if (!isValidGpsCapture(concessionLongitude, concessionLatitude, concessionPrecision)) {
+      Alert.alert(
+        'Coordonnees GPS requises',
+        'Prenez les coordonnees GPS de la concession avant de l enregistrer.',
+      );
+      return;
+    }
     creationLock.current = true;
     setIsCreating(true);
     let realm: Realm | undefined;
     try {
       const key: any = await getRealmKey2();
       realm = new Realm({path: 'rsucollecte.realm', encryptionKey: new Uint8Array(key)});
-      const existingNumbers = Array.from(realm.objects<any>('concessions').filtered('idZdc == $0', idZdc))
+      const selectedLocality = auth?.localiteCourante;
+      const resolvedCodeLocalite = String(selectedLocality?.codeLocalite ?? codeLocalite ?? '').trim();
+      if (!resolvedCodeLocalite) {
+        Alert.alert(
+          'Localité introuvable',
+          'Cette affectation ne contient pas une localité exploitable. Actualisez les affectations puis réessayez.',
+        );
+        return;
+      }
+      const resolvedIdZdc = String(selectedLocality?.idZdc ?? '').trim();
+      const resolvedNumeroZdc = String(selectedLocality?.numeroZdc ?? '').trim();
+      const existingNumbers = Array.from(realm.objects<any>('concessions').filtered('codeLocalite == $0', resolvedCodeLocalite))
         .map(item => item.numeroConcession);
       const now = new Date().toISOString();
       const concession = {
         localConcessionId: generateLocalConcessionId(),
-        idZdc,
-        numeroZdc: numeroZdc || null,
-        codeLocalite: String(codeLocalite),
+        idZdc: resolvedIdZdc || null,
+        numeroZdc: resolvedNumeroZdc || null,
+        codeLocalite: resolvedCodeLocalite,
         numeroConcession: nextDocumentaryNumber(existingNumbers),
         statutHabitation,
         situationGeographique: situationGeographique.trim(),
+        longitude: concessionLongitude,
+        latitude: concessionLatitude,
+        precision: concessionPrecision,
         dateCreation: now,
         dateDerniereModification: now,
       };
       realm.write(() => realm?.create('concessions', concession));
       realm.close(); realm = undefined;
       setConcessionModalVisible(false);
-      setStatutHabitation('');
-      setSituationGeographique('');
+      resetConcessionForm();
       await getMenage();
       if (statutHabitation.startsWith('2#')) {
         Alert.alert('Concession enregistrée', 'La concession est non habitée. Aucun ménage ni membre ne sera créé.');
@@ -215,12 +278,12 @@ const ListMenage = ({navigation}) => {
   };
 
   return <View style={styles.container}>
-    <TouchableOpacity style={[styles.createButton, isCreating && styles.createButtonDisabled]} disabled={isCreating} activeOpacity={0.8} onPress={() => {setPendingLegacyHousehold(null);setConcessionModalVisible(true)}}>
+    <TouchableOpacity style={[styles.createButton, isCreating && styles.createButtonDisabled]} disabled={isCreating} activeOpacity={0.8} onPress={() => openConcessionModal()}>
       {isCreating ? <ActivityIndicator color={COLORS.white} size="small" /> : <AntDesign name="plus" size={18} color={COLORS.white} />}
       <Text style={styles.createButtonText}>{isCreating ? 'Création…' : 'Nouvelle concession'}</Text>
     </TouchableOpacity>
     {concessions.length > 0 && <View style={styles.concessionsBox}>
-      <Text style={styles.sectionTitle}>Concessions de la ZD</Text>
+      <Text style={styles.sectionTitle}>Concessions de la localité</Text>
       {concessions.map(concession => <View key={concession.localConcessionId} style={styles.concessionCard}>
         <View style={styles.concessionInfo}>
           <Text style={styles.concessionTitle}>Concession {concession.numeroConcession}</Text>
@@ -239,7 +302,7 @@ const ListMenage = ({navigation}) => {
     </View>
     {!loadIng && <Text style={styles.counter}>{todos.length} ménage{todos.length > 1 ? 's' : ''} disponible{todos.length > 1 ? 's' : ''}</Text>}
     {loadIng ? <View style={styles.centerLoader}><ActivityIndicator color={COLORS.primary} size="large" /><Text style={styles.loaderText}>Chargement…</Text></View> :
-      <FlatList data={todos} renderItem={({item}) => <MenageItem todo={item} onAssignConcession={(household)=>{setPendingLegacyHousehold(household);setConcessionModalVisible(true)}} />} keyExtractor={(item, index) => String(item.localHouseholdId || item.code || index)} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}
+      <FlatList data={todos} renderItem={({item}) => <MenageItem todo={item} onAssignConcession={openConcessionModal} />} keyExtractor={(item, index) => String(item.localHouseholdId || item.code || index)} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}
         ListEmptyComponent={<View style={styles.emptyBox}><AntDesign name="inbox" size={48} color={COLORS.border} /><Text style={styles.emptyText}>Aucun ménage disponible</Text></View>} />}
     <Modal visible={concessionModalVisible} transparent animationType="slide" onRequestClose={() => setConcessionModalVisible(false)}>
       <View style={styles.modalBackdrop}><ScrollView contentContainerStyle={styles.modalScroll}><View style={styles.modalCard}>
@@ -249,9 +312,19 @@ const ListMenage = ({navigation}) => {
         <SelectList save="key" data={habitationStatuses} setSelected={setStatutHabitation} placeholder="Sélectionner le statut" defaultOption={habitationStatuses.find(item => item.key === statutHabitation)} boxStyles={styles.selectBox} inputStyles={styles.selectText} dropdownTextStyles={styles.selectText}/>
         <Text style={styles.modalLabel}>S1Q10_1_D. Situation géographique / description *</Text>
         <TextInput value={situationGeographique} onChangeText={setSituationGeographique} multiline placeholder="Décrire précisément la concession" placeholderTextColor={COLORS.textMuted} style={styles.descriptionInput}/>
+        <Text style={styles.modalLabel}>Coordonnées GPS de la concession *</Text>
+        <TouchableOpacity style={styles.gpsButton} disabled={gpsLoading} onPress={captureConcessionGps}>
+          {gpsLoading ? <ActivityIndicator color={COLORS.white} size="small" /> : <AntDesign name="enviromento" size={18} color={COLORS.white} />}
+          <Text style={styles.gpsButtonText}>{gpsLoading ? 'Localisation en cours…' : 'Prendre les coordonnées GPS'}</Text>
+        </TouchableOpacity>
+        <View style={styles.gpsValues}>
+          <Text style={styles.gpsValue}>Longitude : {concessionLongitude || '—'}</Text>
+          <Text style={styles.gpsValue}>Latitude : {concessionLatitude || '—'}</Text>
+          <Text style={styles.gpsValue}>Précision : {concessionPrecision ? `${concessionPrecision} m` : '—'}</Text>
+        </View>
         <View style={styles.modalActions}>
-          <TouchableOpacity style={styles.cancelButton} onPress={() => setConcessionModalVisible(false)}><Text style={styles.cancelText}>Annuler</Text></TouchableOpacity>
-          <TouchableOpacity style={styles.confirmButton} disabled={isCreating} onPress={createConcession}>{isCreating ? <ActivityIndicator color={COLORS.white}/> : <Text style={styles.confirmText}>Enregistrer</Text>}</TouchableOpacity>
+          <TouchableOpacity style={styles.cancelButton} onPress={() => {setConcessionModalVisible(false);resetConcessionForm();}}><Text style={styles.cancelText}>Annuler</Text></TouchableOpacity>
+          <TouchableOpacity style={[styles.confirmButton, (!isValidGpsCapture(concessionLongitude, concessionLatitude, concessionPrecision) || isCreating) && styles.createButtonDisabled]} disabled={isCreating || gpsLoading || !isValidGpsCapture(concessionLongitude, concessionLatitude, concessionPrecision)} onPress={createConcession}>{isCreating ? <ActivityIndicator color={COLORS.white}/> : <Text style={styles.confirmText}>Enregistrer</Text>}</TouchableOpacity>
         </View>
       </View></ScrollView></View>
     </Modal>
@@ -283,6 +356,10 @@ const styles = StyleSheet.create({
   modalLabel: {fontFamily: FONTS.SemiBold, color: COLORS.textPrimary, fontSize: 14, marginTop: SPACING.sm, marginBottom: 6},
   selectBox: {borderColor: COLORS.border, borderWidth: 1.5}, selectText: {color: COLORS.textPrimary},
   descriptionInput: {minHeight: 90, borderWidth: 1.5, borderColor: COLORS.border, borderRadius: RADIUS.sm, padding: SPACING.sm, color: COLORS.textPrimary, textAlignVertical: 'top'},
+  gpsButton: {height: 46, borderRadius: RADIUS.sm, backgroundColor: COLORS.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center'},
+  gpsButtonText: {color: COLORS.white, fontFamily: FONTS.SemiBold, marginLeft: SPACING.sm},
+  gpsValues: {marginTop: SPACING.sm, padding: SPACING.sm, borderRadius: RADIUS.sm, backgroundColor: COLORS.background},
+  gpsValue: {fontFamily: FONTS.Medium, color: COLORS.textSecondary, fontSize: 13, marginVertical: 2},
   modalActions: {flexDirection: 'row', justifyContent: 'flex-end', marginTop: SPACING.lg},
   cancelButton: {paddingHorizontal: SPACING.md, height: 44, justifyContent: 'center'}, cancelText: {color: COLORS.textSecondary, fontFamily: FONTS.SemiBold},
   confirmButton: {backgroundColor: COLORS.primary, borderRadius: RADIUS.sm, minWidth: 120, height: 44, alignItems: 'center', justifyContent: 'center'}, confirmText: {color: COLORS.white, fontFamily: FONTS.SemiBold},

@@ -25,10 +25,12 @@ import {getSecrets} from '../../utilities/secret';
 import {
   getRealmKey2,
   getRealmKeyFromSinfo,
-  replaceZoneAssignments,
+  replaceSystematicLocalities,
   useRealm,
 } from '../../utilities/utilities';
 import {COLORS, FONTS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY} from '../../theme';
+import {hasUsableLocalityAssignments, isSystematicPassage} from '../../utilities/systematicAssignments';
+import {SYSTEMATIC_COLLECTOR_DATA_ENDPOINT} from '../../api/endpoints';
 
 const username = 'ouedraogoaris@gmail.com';
 const password = '2885351';
@@ -184,7 +186,6 @@ const LoginView = ({navigation}) => {
     });
     let enq: any = [];
     let loc: any = [];
-    let men: any = [];
     enq = realm.objects('enqueteur');
     if (enq.length > 0) {
       var newEnq = enq.filter(function (el: any) {
@@ -245,26 +246,21 @@ const LoginView = ({navigation}) => {
             await AsyncStorage.setItem('profil', 'enqueteur');
           }
           loc = realm.objects('localites');
-          let loc2 = [];
-          men = realm.objects('menagePreIdentifies');
+          const loc2 = [];
           for (let index = 0; index < loc.length; index++) {
             loc2.push(JSON.parse(JSON.stringify(loc[index])));
           }
-          let men2 = [];
-          for (let index = 0; index < men.length; index++) {
-            men2.push(JSON.parse(JSON.stringify(men[index])));
+          if (!isSystematicPassage(newEnq[0].typePassage)) {
+            bol = 'passage_invalide';
+          } else if (!hasUsableLocalityAssignments(loc2)) {
+            bol = 'localites_invalides';
+          } else {
+            const enqJson = JSON.stringify(enq[0]);
+            const newEnqJson = JSON.parse(enqJson);
+            newEnqJson.localites = loc2;
+            auth?.enqueteurCourantEdit(newEnqJson);
+            bol = 'true';
           }
-          for (let index = 0; index < loc2.length; index++) {
-            var newMen = men2.filter(function (el: any) {
-              return el.codeLocalite == loc[index].codeLocalite;
-            });
-            loc2[index]['menagePreIdentifies'] = newMen;
-          }
-          const enqJson = JSON.stringify(enq[0]);
-          const newEnqJson = JSON.parse(enqJson);
-          newEnqJson.localites = loc2;
-          auth?.enqueteurCourantEdit(newEnqJson);
-          bol = 'true';
         }
       } else {
         bol = 'autre';
@@ -307,6 +303,7 @@ const LoginView = ({navigation}) => {
     if (response) {
       if (response.status == 200) {
         token = response.data.id_token;
+        console.log('Recuperation du token:', token);
         AXIOS_INSTANCE.defaults.headers.common.Authorization =
           'Bearer ' + token;
       } else {
@@ -314,15 +311,22 @@ const LoginView = ({navigation}) => {
       }
       try {
         const response2 = await AXIOS_INSTANCE.post(
-          'services/ciblagegeo/api/charger-donnees-denombrement',
+          SYSTEMATIC_COLLECTOR_DATA_ENDPOINT,
           {login: formAuth.username, password: formAuth.password},
-          {headers: {'Content-Type': 'application/json'}},
+ {headers: {'Content-Type': 'application/json'}},
         );
         const donnees = response2.data || {};
-        const zones = Array.isArray(donnees.zonesDecoupage)
-          ? donnees.zonesDecoupage
-          : [];
-        const localites = await replaceZoneAssignments(zones);
+        if (!isSystematicPassage(donnees.typePassage)) {
+          throw new Error(
+            'Accès refusé : le passage affecté doit être SYSTEMATIQUE.',
+          );
+        }
+
+        console.log('Données de l’enquêteur récupérées :', donnees);
+        if (!hasUsableLocalityAssignments(donnees.localites)) {
+          throw new Error('Aucune localité exploitable n’est affectée à cet enquêteur.');
+        }
+        const localites = await replaceSystematicLocalities(donnees.localites);
 
         const realmKey: any = await getRealmKey2();
         const collectorRealm = new Realm({
@@ -343,6 +347,11 @@ const LoginView = ({navigation}) => {
             nomControleur: String(donnees.nomControleur ?? ''),
             prenomControleur: String(donnees.prenomControleur ?? ''),
             contactControleur: String(donnees.contactControleur ?? ''),
+            numeroEnqueteur: Number.isInteger(donnees.numeroEnqueteur)
+              ? donnees.numeroEnqueteur
+              : null,
+            typePassage: String(donnees.typePassage),
+            dateServer: donnees.dateServer == null ? null : String(donnees.dateServer),
           };
           collectorRealm.write(() => {
             if (existingCollector.length > 0) {
@@ -376,7 +385,7 @@ const LoginView = ({navigation}) => {
         setLoadIng(false);
         Alert.alert(
           'Échec',
-          error?.response?.data?.detail || 'Impossible de charger les affectations ZD.',
+          error?.response?.data?.detail || error?.message || 'Impossible de charger les localités.',
         );
       }
     } else {
@@ -387,7 +396,11 @@ const LoginView = ({navigation}) => {
   const onSubmit = async (event: any) => {
     event.preventDefault();
     const loginState = await checkInSqlLite();
-      if (loginState == 'false') {
+      if (
+        loginState == 'false' ||
+        loginState == 'localites_invalides' ||
+        loginState == 'passage_invalide'
+      ) {
         await callServer();
       } else if (loginState == 'updated') {
         setLoadIng(true);

@@ -12,13 +12,14 @@ import { getSecrets } from "./secret";
 // Clé secrète (change-la et garde-la secrète)
 import SInfo from 'react-native-sensitive-info';
 import { useEffect, useState } from 'react';
+import {normalizeSystematicLocalities} from './systematicAssignments';
 
 const SINFO_OPTIONS = {
   sharedPreferencesName: 'RSUCollecte', // Android
   keychainService: 'realm-key',              // iOS
 };
 
-export const REALM_SCHEMA_VERSION = 6;
+export const REALM_SCHEMA_VERSION = 8;
 
 export const HOUSEHOLD_SOURCES = {
   LOCAL: 'LOCAL',
@@ -179,6 +180,26 @@ export async function replaceZoneAssignments(zones: any[]): Promise<any[]> {
   }
 }
 
+export async function replaceSystematicLocalities(localities: any[]): Promise<any[]> {
+  const key: any = await getRealmKey2();
+  const realm = new Realm({
+    path: 'rsucollecte.realm',
+    encryptionKey: new Uint8Array(key),
+  });
+  try {
+    const normalized = normalizeSystematicLocalities(localities);
+    realm.write(() => {
+      realm.delete(realm.objects('localites'));
+      normalized.forEach(locality => realm.create('localites', locality));
+    });
+    return Array.from(realm.objects('localites')).map(item =>
+      JSON.parse(JSON.stringify(item)),
+    );
+  } finally {
+    realm.close();
+  }
+}
+
 const schemas:any = [
    {
         name: 'enqueteur',
@@ -192,6 +213,9 @@ const schemas:any = [
           nomControleur: 'string',
           prenomControleur: 'string',
           contactControleur: 'string',
+          numeroEnqueteur: 'int?',
+          typePassage: 'string?',
+          dateServer: 'string?',
          
          
          
@@ -208,6 +232,8 @@ const schemas:any = [
       codeProvince: "string",
       codeCommune: "string",
       libelleLocalite: "string",
+      nomLocalite: "string?",
+      quota: "int?",
       idZdc: "string?",
       numeroZdc: "string?",
       nomZdc: "string?",
@@ -238,9 +264,10 @@ const schemas:any = [
     name: 'concessions',
     primaryKey: 'localConcessionId',
     properties: {
-      localConcessionId: 'string', idZdc: 'string', numeroZdc: 'string?',
+      localConcessionId: 'string', idZdc: 'string?', numeroZdc: 'string?',
       codeLocalite: 'string', numeroConcession: 'int',
       statutHabitation: 'string', situationGeographique: 'string?',
+      longitude: 'string?', latitude: 'string?', precision: 'string?',
       dateCreation: 'string', dateDerniereModification: 'string',
     },
   },

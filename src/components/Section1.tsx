@@ -17,6 +17,7 @@ import { useInactivity } from '../../Session';
 import { SelectList } from 'react-native-dropdown-select-list';
 import {
   buildHouseholdRegistrationNumber,
+  isValidGpsCapture,
   selectedCode,
 } from '../utilities/householdIdentification';
 
@@ -356,6 +357,10 @@ const persistIdentification = async (goNext:boolean) => {
     Alert.alert('Concession requise','Ce ménage doit être associé à une concession habitée avant de poursuivre.')
     return
   }
+  if (goNext && !isValidGpsCapture(longitude, latitude, precision)) {
+    Alert.alert('Coordonnees GPS requises','Prenez des coordonnées GPS valides avant de passer à la section suivante.')
+    return
+  }
   if (!typeMenage || !statutMenage) {
     Alert.alert('Informations requises','Renseignez le type et le statut du ménage.')
     return
@@ -668,9 +673,8 @@ onChangeText={(value)=>{setNumero(value)}}
 
              
                
-            {agence=="ISSP"?(<View>
+            <View>
               <Text style={{color:'black',textAlign:'center',fontSize:20}}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S1Q11. </Text> Coordonnées GPS</Text>
-              {edit?(<>
               <View style={{alignItems:'center',marginTop:10,marginBottom:5}}>
               <TouchableOpacity onPress={()=>{
                 refreshGps()
@@ -679,8 +683,6 @@ onChangeText={(value)=>{setNumero(value)}}
 
               </TouchableOpacity>
               </View>
-              
-              </>):(null)}
 
               {indicator ?(<>
       <ActivityIndicator color='red' size={50}/>
@@ -690,6 +692,7 @@ onChangeText={(value)=>{setNumero(value)}}
 
 <TextInput 
  value={longitude}
+ editable={false}
   placeholder="Longitude" 
   placeholderTextColor={'black'}
   style={[styles.tInput2, {backgroundColor:'gray'}]}
@@ -701,6 +704,7 @@ onChangeText={(value)=>{setNumero(value)}}
 
 <TextInput 
  value={latitude}
+ editable={false}
   placeholder="Latitude" 
   onChangeText={(value)=>{setLatitude(value)}}
   
@@ -715,13 +719,14 @@ onChangeText={(value)=>{setNumero(value)}}
 
 <TextInput 
  value={precision}
+ editable={false}
   placeholder="Précision" 
   placeholderTextColor={'black'}
   style={[styles.tInput2, {backgroundColor:'gray'}]}
   onChangeText={(value)=>{setPrecision(value)}}
   
   />
-            </View>):(null)  }
+            </View>
 
 {!isLocalHousehold && <><Text style={styles.tText}><Text style={{color:'black',fontFamily:fonts.Bold,fontSize:20}}>S8Q3_1. </Text> Taille du ménage (Pré-identifiée) *</Text>
 
@@ -883,9 +888,9 @@ SECTIONS
 
 <TouchableOpacity
  style={
-  (agence=="ISSP" && ( quartier.length<2 || loading ))? styles.nextPasOk:
+  (agence=="ISSP" && quartier.length<2) || loading || !isValidGpsCapture(longitude, latitude, precision)? styles.nextPasOk:
  styles.netxOk}
- disabled={agence=="ISSP" && (quartier.length==0||loading)}
+ disabled={(agence=="ISSP" && quartier.length==0) || loading || !isValidGpsCapture(longitude, latitude, precision)}
     
      onPress={()=>persistIdentification(true)}>
    {/* <Text style={{textAlign:'center',color:'white',fontSize:20}}>

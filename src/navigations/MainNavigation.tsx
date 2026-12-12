@@ -114,7 +114,7 @@ const MainNavigation = () => {
           <Stack.Screen name="Edition" component={TodoContainer2} />
           <Stack.Screen name="Ménages envoyés" component={TodoContainer3} />
           <Stack.Screen
-            name="Ménages Pré-identifiés"
+            name="Collecte systématique"
             component={ListMenage}
           />
           <Stack.Screen

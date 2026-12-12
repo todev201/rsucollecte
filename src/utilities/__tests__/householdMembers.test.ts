@@ -1,7 +1,10 @@
 jest.mock('realm', () => ({__esModule: true, default: {}}));
 jest.mock('../utilities', () => ({getRealmKey2: jest.fn()}));
 
-import {validateHouseholdMembersData} from '../householdMembers';
+import {
+  hasHeadSpouseRelationshipSexConflict,
+  validateHouseholdMembersData,
+} from '../householdMembers';
 
 const adultHeadPart1 = (overrides: Record<string, unknown> = {}) => ({
   numeroOrdre: '1', nom: 'OUEDRAOGO', prenom: 'ALI', sexe: '1#Masculin',
@@ -36,11 +39,39 @@ const minorPart2 = (overrides: Record<string, unknown> = {}) => ({
   numeroOrdreMere: '', ...overrides,
 });
 
+const spousePart1 = (overrides: Record<string, unknown> = {}) => ({
+  ...adultHeadPart1({
+    numeroOrdre: '2', prenom: 'SALI', sexe: '2#Feminin',
+    telephone: '', telephoneRessource: '',
+  }),
+  ...overrides,
+});
+
+const spousePart2 = (overrides: Record<string, unknown> = {}) => ({
+  ...adultHeadPart2({
+    numeroOrdre: '2', lienParenteAvecChefMenage: '2#Conjoint(e)',
+    repondant: '2#Non', terrain: '',
+  }),
+  ...overrides,
+});
+
 const validateHead = (
   p1: Record<string, unknown> = {}, p2: Record<string, unknown> = {},
 ) => validateHouseholdMembersData([adultHeadPart1(p1)], [adultHeadPart2(p2)]);
 
 describe('central household member validation', () => {
+  it('signale le meme sexe uniquement pour un conjoint ou une conjointe', () => {
+    expect(hasHeadSpouseRelationshipSexConflict(
+      '1#Masculin', '1#Masculin', '2#Conjoint(e)',
+    )).toBe(true);
+    expect(hasHeadSpouseRelationshipSexConflict(
+      '1#Masculin', '2#Feminin', '2#Conjoint(e)',
+    )).toBe(false);
+    expect(hasHeadSpouseRelationshipSexConflict(
+      '1#Masculin', '1#Masculin', '3#Fils/Fille',
+    )).toBe(false);
+  });
+
   it('accepts a complete valid member', () => {
     expect(validateHead().valid).toBe(true);
   });
@@ -98,5 +129,22 @@ describe('central household member validation', () => {
   it('requires document details only for documentary reference codes 1 to 4', () => {
     expect(validateHead({}, {listeDocIdentite: '1#CNIB'}).valid).toBe(false);
     expect(validateHead({}, {listeDocIdentite: '7#Justificatif Identifiant de base'}).valid).toBe(true);
+  });
+
+  it('accepts a head and spouse of opposite sexes', () => {
+    const result = validateHouseholdMembersData(
+      [adultHeadPart1(), spousePart1()],
+      [adultHeadPart2(), spousePart2()],
+    );
+    expect(result.valid).toBe(true);
+  });
+
+  it('rejects a spouse of the same sex as the head', () => {
+    const result = validateHouseholdMembersData(
+      [adultHeadPart1(), spousePart1({sexe: '1#Masculin'})],
+      [adultHeadPart2(), spousePart2()],
+    );
+    expect(result.valid).toBe(false);
+    expect(result.errors.join(' ')).toContain('sexe opposé');
   });
 });

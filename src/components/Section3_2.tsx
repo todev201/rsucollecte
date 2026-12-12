@@ -23,6 +23,7 @@ import WebCam from './WebCam';
 
   import { LogBox } from 'react-native';
 import { getRealmKey2 } from '../utilities/utilities';
+import {hasHeadSpouseSexConflict} from '../utilities/householdMembers';
 import { useInactivity } from '../../Session';
 
 const items = [
@@ -310,6 +311,22 @@ const Section3_2 = ({navigation},{camera}:any) => {
   let membres:any=[]
 
   let membres2:any=[]
+
+  const conflictsWithStoredHeadSex = async (): Promise<boolean> => {
+    const keys:any = await getRealmKey2();
+    const realm = new Realm({path: 'rsucollecte.realm', encryptionKey: new Uint8Array(keys)});
+    try {
+      const householdId = String(auth?.menageCourant?.code ?? '');
+      const currentOrder = String(auth?.numeroOdreCourant ?? '');
+      const head:any = realm.objects('section3_1')
+        .filtered('numeroMenage == $0 AND numeroOrdre == $1', householdId, '1')[0];
+      const current:any = realm.objects('section3_1')
+        .filtered('numeroMenage == $0 AND numeroOrdre == $1', householdId, currentOrder)[0];
+      return hasHeadSpouseSexConflict(head?.sexe, current?.sexe);
+    } finally {
+      realm.close();
+    }
+  };
 
   const handleDateChange = (newDate) => {
     setDateDoc(newDate);
@@ -1751,7 +1768,15 @@ save={'key'}
     inputStyles={styles.selectT}
 
 dropdownTextStyles={styles.drop}  
-    setSelected={(value:any)=>{ 
+    setSelected={async (value:any)=>{
+      if (value === '2#Conjoint(e)' && await conflictsWithStoredHeadSex()) {
+        customAlert(
+          'Incohérence de sexe',
+          'Le conjoint ou la conjointe doit être de sexe opposé au chef de ménage. Veuillez rectifier le sexe ou le lien de parenté.',
+        )
+        setLienParenteAvecChefMenage('')
+        return
+      }
       setLienParenteAvecChefMenage(value)
       if(value=='1#Chef de ménage')
       {  setRepondant('1#Oui')
